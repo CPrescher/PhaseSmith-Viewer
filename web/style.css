@@ -4085,11 +4085,21 @@ button.warnings[aria-expanded="true"] {
 #site-table :is(th, td):nth-child(n + 3),
 #poly-table :is(th, td):nth-child(n + 3),
 #shell-controls .data-table :is(th, td):nth-child(n + 3),
-#analysis-table :is(th, td):is(:nth-child(1), :last-child),
+#analysis-table :is(th, td):last-child,
 .reflection-atom-table .data-table :is(th, td):nth-child(n + 3) {
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-feature-settings: var(--numeric-features);
+}
+#analysis-table :is(th, td):first-child {
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--numeric-features);
+}
+.analysis-table-scroll :is(th, td):last-child,
+.table-scroll :is(th, td):last-child,
+.reflection-atom-table :is(th, td):last-child {
+  padding-right: 18px;
 }
 
 /* Custom precision range sliders (separate vendor rules so neither engine
@@ -4672,8 +4682,31 @@ input[type="range"]:focus-visible::-moz-range-thumb {
   font-size: 12px;
   color: var(--muted);
 }
-#powder-table :is(th, td):is(:nth-child(1), :nth-child(2), :last-child) {
+#powder-table {
+  table-layout: fixed;
+}
+#powder-table :is(th, td):nth-child(1) {
+  width: 24%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--numeric-features);
+}
+#powder-table :is(th, td):nth-child(2) {
+  width: 24%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--numeric-features);
+}
+#powder-table :is(th, td):nth-child(3) {
+  width: 32%;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--numeric-features);
+}
+#powder-table :is(th, td):last-child {
+  width: 20%;
   text-align: right;
+  padding-right: 18px;
   font-variant-numeric: tabular-nums;
   font-feature-settings: var(--numeric-features);
 }
