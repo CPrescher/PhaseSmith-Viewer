@@ -72,7 +72,6 @@ export function createReflectionExplorer({
       <details class="reflection-options tool-options"><summary>Actions</summary><div class="reflection-option-fields">
       ${radiation ? "" : `<label>λ (Å)<input id="reflection-wavelength" type="number" inputmode="decimal" value="1.5406" min="0.001" step="any" required aria-label="X-ray wavelength" /></label>`}
       <button id="reflection-detector" type="button">Show on detector</button>
-      <button id="reflection-project" type="button">Save exercise</button>
       </div></details>
     </form>
     <p id="reflection-error" role="alert" hidden></p>
@@ -1027,10 +1026,12 @@ export function createReflectionExplorer({
   }
 
   opener?.addEventListener("click", () => dialog.open ? (isFrontDialog(dialog) ? closeReflection() : showReflection()) : open());
-  $("reflection-project").onclick = () => {
-    if (typeof onSaveProject === "function") onSaveProject();
-    else document.getElementById("project-save")?.click();
-  };
+  if ($("reflection-project")) {
+    $("reflection-project").onclick = () => {
+      if (typeof onSaveProject === "function") onSaveProject();
+      else document.getElementById("project-save")?.click();
+    };
+  }
   $("reflection-detector").addEventListener("click", () => {
     try {
       const hkl = parseMillerIndices($("reflection-hkl").value);

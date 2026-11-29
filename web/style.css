@@ -5544,6 +5544,7 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 }
 #detector-window .ewald-controls {
   display: inline-flex;
+  align-items: center;
   gap: 2px;
   padding: 2px;
   border-radius: 7px;
@@ -5551,15 +5552,21 @@ h3.table-title:has(+ #shell-controls[hidden]) {
   border: 1px solid var(--hairline);
 }
 #detector-window .ewald-controls button {
-  min-height: 26px;
+  min-height: 24px;
   padding: 0 7px;
+  border: 0 !important;
+  border-radius: 5px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--muted);
   font-size: 11.5px;
-  background: transparent;
-  border-color: transparent;
+  font-weight: 550;
 }
 @media (hover: hover) {
   #detector-window .ewald-controls button:hover {
-    background: var(--ctl-hover);
+    color: var(--text);
+    background: var(--seg-active) !important;
+    box-shadow: var(--seg-shadow) !important;
   }
 }
 @media (any-pointer: coarse) {

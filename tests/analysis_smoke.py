@@ -159,7 +159,9 @@ async def check(browser, width, height, theme):
         step = await page.input_value("#reflection-step")
         hkl = await page.input_value("#reflection-hkl")
         async with page.expect_download() as exercise:
-            await page.locator("#reflection-project").click()
+            await page.locator("#file-menu-button").click()
+            await page.locator("#project-save").click()
+        await page.keyboard.press("Escape")
         download = await exercise.value
         fresh = await browser.new_page()
         await fresh.goto(URL)

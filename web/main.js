@@ -1174,7 +1174,8 @@ function initialize() {
     radiation,
     onAddPlane: (hkl) => {
       if (!structure || !Array.isArray(hkl)) return;
-      latticeTools.addPlane(hkl);
+      latticeTools.addPlane(hkl, { dedupe: true });
+      if (detectorLink) detectorLink.keepOnUnlink = true;
       toolWindows.choose("lattice");
       scheduleSave();
     },
@@ -1303,16 +1304,17 @@ function initialize() {
     const distance = camera.position.distanceTo(controls.target);
     if (!pose) {
       stopMotion();
-      if (!keepOrientation) {
+      const keep = keepOrientation || Boolean(detectorLink.keepOnUnlink);
+      if (!keep) {
         camera.position.copy(detectorLink.eye).multiplyScalar(distance).add(controls.target);
         camera.up.copy(detectorLink.up);
       }
-      const previousView = keepOrientation ? null : detectorLink.active;
+      const previousView = keep ? null : detectorLink.active;
       controls.staticMoving = detectorLink.staticMoving;
       detectorLink = null;
       controls.update();
       setActiveView(previousView?.id ?? null, previousView?.dir);
-      if (keepOrientation) scheduleSave();
+      if (keep) scheduleSave();
       invalidate();
       return;
     }
@@ -1355,6 +1357,13 @@ function initialize() {
     onPeak: peak => powderPanel.selectDetectorPeak(peak),
     onActive: (hkl, origin, meta) => xrdWorkspace.setActive(hkl, origin, meta),
     onMainView: linkDetectorView,
+    onInspect3D: (pose) => {
+      if (!structure || !pose?.hkl) return;
+      latticeTools.addPlane(pose.hkl, { family: true, dedupe: true });
+      if (!detectorLink) linkDetectorView(pose);
+      linkDetectorView(null, true);
+      scheduleSave();
+    },
     getMainRotation: mainCameraRotation,
   });
   xrdWorkspace.registerPanel("powder", powderPanel);

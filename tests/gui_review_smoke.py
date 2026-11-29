@@ -218,24 +218,19 @@ async def check(browser,w,h,theme):
         # Both diagrams retain valid render data for the combined PNG export.
         assert await page.locator('#detector-ewald .sphere').count()==1
         await page.locator('[data-detector-view=ewald]').click()
-    await page.locator('#detector-link').check()
-    before=(await diagnostics(page))['camera']
-    await page.locator('#detector-reveal').click()
-    await settle(page)
-    assert (await page.locator('#xrd-workspace').bounding_box())['height']<=340, 'linked dock must override a resized or wide desktop window'
-    assert (await diagnostics(page))['camera']==before, 'reveal must not move the crystal'
-    exposed=await page.evaluate("viewerDiagnostics().atoms.filter(a=>document.elementFromPoint(a.x,a.y)?.tagName==='CANVAS').length")
-    assert exposed>=8,(w,h,exposed)
-    if w==1440:
-        assert await hit(page.locator('#show-atoms')) and await hit(page.locator('#size')), 'linked dock must leave bottom controls reachable'
     assert await page.locator('#detector-omega').is_visible()
     assert await page.locator('#detector-next').is_visible()
+    assert await page.locator('#detector-inspect-3d').is_visible()
     if w<500:
-        for selector in ['#detector-animate', '#detector-ring', '#detector-link']:
-            assert await hit(page.locator(selector)), (w,h,'linked option clipped',selector)
+        for selector in ['#detector-animate', '#detector-ring', '#detector-inspect-3d']:
+            await page.locator(selector).scroll_into_view_if_needed()
+            assert await hit(page.locator(selector)), (w,h,'detector option clipped',selector)
+        await page.locator('#detector-omega').scroll_into_view_if_needed()
         assert (await page.locator('#detector-omega').bounding_box())['height']>=44
+    await page.locator('#detector-inspect-3d').click()
+    await settle(page)
+    assert await page.locator('#xrd-workspace').is_visible(), 'Inspect in 3D keeps XRD open'
     await page.locator('#detector-next').click()
-    await page.locator('#detector-reveal').click()
     await page.locator('#detector-open-options').click()
     assert not await page.locator('#detector-options').evaluate('e=>e.matches(":modal")')
     if h<500:

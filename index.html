@@ -1130,7 +1130,6 @@
                         </form>
                         <div class="detector-top-buttons">
                           <button id="detector-open-options" type="button" class="window-button tune-button" aria-haspopup="dialog" aria-controls="detector-options">Options</button>
-                          <button id="detector-reveal" type="button" class="window-button tune-button" hidden>Show crystal</button>
                         </div>
                       </div>
                       <div class="detector-angles">
@@ -1140,12 +1139,11 @@
                       <div class="detector-actions detector-navigation"><div class="detector-step-buttons"><button type="button" id="detector-prev">Previous reflection</button><button type="button" id="detector-next">Next reflection</button></div>
                         <label><input type="checkbox" id="detector-animate" checked> Animate steps</label>
                         <label><input type="checkbox" id="detector-ring" checked> Powder ring</label>
-                        <label><input type="checkbox" id="detector-link" title="Drag the main crystal through the fixed beam. The rotation snaps to Bragg crossings that land on the detector."> Link main view</label></div>
+                        <button type="button" id="detector-inspect-3d" hidden title="Pin this (hkl) plane family in Planes, keep the current Bragg orientation, and orbit the 3D crystal freely">Inspect in 3D</button></div>
                       <div class="detector-actions"><label>Spot <select id="detector-spots"></select></label>
                         <button type="button" id="detector-explain">Explain reflection</button>
                         <button type="button" id="detector-save" title="Save the Ewald sphere and detector together" disabled>Save PNG</button>
                         <button type="button" id="detector-save-svg" title="Save the Ewald sphere and detector together as vector graphics" disabled>Save SVG</button>
-                        <button type="button" id="detector-project">Save exercise</button>
                         <span id="detector-save-error" role="status"></span></div>
                       <p id="detector-status" role="status"></p>
                       <p id="detector-detail"></p>
