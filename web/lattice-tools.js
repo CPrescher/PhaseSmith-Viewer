@@ -330,6 +330,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     }
   }
 
+  let lastRangesKey = "";
   function rebuild() {
     disposeGroup();
     anchors = [];
@@ -337,6 +338,11 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     const structure = getStructure();
     if (!structure) return;
     const ranges = getRanges();
+    const rangesKey = ranges.map((r) => `${r[0]},${r[1]}`).join(";");
+    if (rangesKey !== lastRangesKey) {
+      lastRangesKey = rangesKey;
+      placementCache.clear();
+    }
     renderPlanes(structure, ranges);
     drawDetectorPlane();
     renderArrows(structure);
@@ -377,8 +383,8 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
         const text = labelOffsets ? `${name} · m=${fmt(m)}` : name;
         // The ACTUAL drawn polygon (after Size clipping) anchors the label.
         anchors.push({
-          // Stable identity across frames and rebuilds: entry + family offset.
-          key: `p${plane.id}:${fmt(m)}`,
+          // Stable identity across frames and rebuilds: entry + hkl + family offset.
+          key: `p${plane.id}:${plane.hkl.join(",")}:${fmt(m)}`,
           text,
           color: plane.color,
           world: vec(centroid),
@@ -438,6 +444,8 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     "#turn-panel",
     "#tool-rail",
     ".tool-window:not([hidden])",
+    "#xrd-workspace:not([hidden])",
+    "#analysis-window[open]",
     "#history-controls",
     ".view-directions details[open] #direction-form",
     ".measure-row",
@@ -749,13 +757,14 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     const candidates = [];
     for (const a of anchors) {
       const c = toScreen(a.world);
-      if (Math.abs(c.z) > 1) continue;
       if (a.kind === "plane") {
         const sv = a.verts.map(toScreen);
-        // Skip polygons entirely off the canvas.
+        // Skip polygons entirely off the canvas or outside the depth frustum.
+        if (sv.every((p) => p.z < -1 || p.z > 1)) continue;
         if (sv.every((p) => p.x < 0) || sv.every((p) => p.x > W) || sv.every((p) => p.y < 0) || sv.every((p) => p.y > H)) continue;
         candidates.push({ ...a, sv, x: c.x, y: c.y, z: c.z });
       } else {
+        if (Math.abs(c.z) > 1) continue;
         if (c.x < 0 || c.y < 0 || c.x > W || c.y > H) continue;
         candidates.push({ ...a, x: c.x, y: c.y, z: c.z });
       }

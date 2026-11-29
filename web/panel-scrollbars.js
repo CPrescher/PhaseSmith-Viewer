@@ -3,10 +3,10 @@
 export function installPanelScrollbars() {
   const selector = [
     ".tool-window-body", ".analysis-body", ".detector-body", ".table-scroll", ".sym-ops",
-    "#reflection-content", ".reflection-phasor-scroll", "#reflection-sum-panel", "#reflection-rays-panel",
+    "#reflection-explorer", "#reflection-content", ".reflection-phasor-scroll", "#reflection-sum-panel", "#reflection-rays-panel",
     ".reflection-atom-table", ".reflection-toolbar", ".detector-controls", ".detector-visuals", "#detector-matrix",
   ].join(",");
-  for (const panel of document.querySelectorAll(".tool-window, dialog, .file-menu")) {
+  for (const panel of document.querySelectorAll(".tool-window, .xrd-workspace, dialog, .file-menu")) {
     const layer = document.createElement("div");
     layer.className = "panel-scrollbars";
     layer.setAttribute("aria-hidden", "true");
@@ -28,8 +28,11 @@ export function installPanelScrollbars() {
         const rect = port.getBoundingClientRect();
         const vertical = /^(scroll|auto)$/.test(style.overflowY) && port.scrollHeight > port.clientHeight + 1;
         const horizontal = /^(scroll|auto)$/.test(style.overflowX) && port.scrollWidth > port.clientWidth + 1;
+        const thead = port.querySelector(":scope > table > thead");
+        const stickyHead = thead && (getComputedStyle(thead).position === "sticky" || (thead.querySelector("th") && getComputedStyle(thead.querySelector("th")).position === "sticky"));
+        const headOffset = stickyHead ? thead.getBoundingClientRect().height : 0;
         let left = Math.max(origin.left, rect.left + port.clientLeft);
-        let top = Math.max(origin.top, rect.top + port.clientTop);
+        let top = Math.max(origin.top, rect.top + port.clientTop + headOffset);
         let right = Math.min(origin.right, rect.left + port.clientLeft + port.clientWidth);
         let bottom = Math.min(origin.bottom, rect.top + port.clientTop + port.clientHeight);
         for (let parent = port.parentElement; (vertical || horizontal) && panel.contains(parent); parent = parent.parentElement) {
