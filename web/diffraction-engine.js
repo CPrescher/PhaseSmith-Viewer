@@ -22,7 +22,8 @@ function calculate(request) {
 }
 
 export const maxScatteringVector = 6; // PhaseSmith Waasmaier–Kirfel range for sin(θ)/λ.
-export const xrayFormFactor = (element, s) => calculate({ element, s });
+export const formFactor = (element, s, probe = "xray") => calculate({ element, s, probe });
+export const xrayFormFactor = (element, s) => calculate({ element, s, probe: "xray" });
 
 export function structureFactors({ basis, atoms }, hkl, options = {}) {
   const axes = basis[0].map((_, i) => basis.map((row) => row[i]));

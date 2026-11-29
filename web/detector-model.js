@@ -83,6 +83,23 @@ function crossings(g, wavelength, axis) {
   return { angles, continuous: false };
 }
 
+/** Build a right-handed orthonormal mounting matrix U that aligns direct-lattice
+ *  zone axis [u v w] with the incident beam (+x). */
+export function zoneAxisMounting(basis, uvw) {
+  if (!Array.isArray(uvw) || uvw.length !== 3 || !uvw.every(Number.isFinite) || uvw.every((v) => v === 0)) {
+    throw Error("Enter a non-zero zone axis [u v w].");
+  }
+  const ex = unitAxis(matVec(basis, uvw));
+  // Pick a crystal axis not parallel to ex as vertical (+z) reference.
+  const cAxis = [basis[0][2], basis[1][2], basis[2][2]];
+  const bAxis = [basis[0][1], basis[1][1], basis[2][1]];
+  const ref = Math.abs(dot3(unitAxis(cAxis), ex)) < 0.92 ? cAxis : bAxis;
+  const proj = dot3(ref, ex);
+  const ez = unitAxis([ref[0] - proj * ex[0], ref[1] - proj * ex[1], ref[2] - proj * ex[2]]);
+  const ey = unitAxis(cross3(ez, ex));
+  return [ex, ey, ez];
+}
+
 export function detectorModel(
   structure,
   wavelength,
@@ -92,6 +109,8 @@ export function detectorModel(
   mounting = identity,
   spindle = [0, 0, 1],
   detector = circularDetector(),
+  probe = "xray",
+  excitationTol = 0,
 ) {
   if (!(Number.isFinite(wavelength) && wavelength > 0)) throw Error("Enter a positive wavelength.");
   if (!(Number.isFinite(distance) && distance > 0)) throw Error("Enter a positive detector distance.");
@@ -99,7 +118,7 @@ export function detectorModel(
   const { atoms, inverse } = cell;
   const axis = unitAxis(spindle);
   let basis = matMul(mounting, cell.basis);
-  const maxLength = 2 * maxScatteringVector;
+  const maxLength = probe === "neutron" ? Infinity : 2 * maxScatteringVector;
   const reciprocal = (hkl) => [0, 1, 2].map((i) => inverse.reduce((sum, row, j) => sum + row[i] * hkl[j], 0));
   // Bring a requested vector into the rocking plane if the spindle alone
   // cannot reach it. This mounting tilt applies to the entire crystal.
@@ -122,12 +141,39 @@ export function detectorModel(
   // |h_i| = |a_i · g| ≤ |a_i| |g|, including oblique direct bases.
   const maxAngle = detector.maxAngle ?? Math.atan2(detector.radius, distance);
   const gMax = (2 * Math.sin(maxAngle / 2)) / wavelength;
-  const factorLimit = Math.min(gMax, maxLength);
-  const limits = [0, 1, 2].map((i) =>
-    Math.floor(Math.hypot(...cell.basis.map((row) => row[i])) * factorLimit + 1e-9),
-  );
-  const candidateCount = limits.reduce((n, limit) => n * (2 * limit + 1), 1);
-  const searchOnly = candidateCount > 160000 || candidateCount * atoms.length > 20000000;
+  const axisLengths = [0, 1, 2].map((i) => Math.hypot(...cell.basis.map((row) => row[i])));
+  const limitsFor = (limit) => axisLengths.map((len) => Math.floor(len * limit + 1e-9));
+  const countFor = (lim) => lim.reduce((n, limit) => n * (2 * limit + 1), 1);
+
+  let factorLimit = Math.min(gMax, maxLength);
+  let resolutionCapped = false;
+  // At very short wavelengths (e.g. electron diffraction or high-energy synchrotron),
+  // a wide detector angle covers unphysically high reciprocal lengths. Cap to a
+  // practical resolution shell so the full Ewald sphere and detector still compute.
+  if (probe === "electron" && factorLimit > 2.5) {
+    factorLimit = 2.5;
+    resolutionCapped = true;
+  }
+  let limits = limitsFor(factorLimit);
+  let candidateCount = countFor(limits);
+  let searchOnly = candidateCount > 160000 || candidateCount * atoms.length > 20000000;
+  if (searchOnly && factorLimit > 1.5) {
+    const budget = Math.min(25000, Math.floor(8_000_000 / Math.max(1, atoms.length)));
+    let capped = factorLimit;
+    for (let iter = 0; iter < 6; iter++) {
+      const lim = limitsFor(capped);
+      const count = countFor(lim);
+      if (count <= budget) break;
+      capped *= Math.cbrt((budget * 0.85) / count);
+    }
+    if (capped >= 0.8) {
+      factorLimit = capped;
+      limits = limitsFor(factorLimit);
+      candidateCount = countFor(limits);
+      searchOnly = candidateCount > 160000 || candidateCount * atoms.length > 20000000;
+      resolutionCapped = !searchOnly;
+    }
+  }
   if (searchOnly && !target)
     throw Error(
       "This scan is too large. Increase the detector distance or wavelength, or search for a single reflection.",
@@ -145,23 +191,27 @@ export function detectorModel(
   const requested =
     target && (points.find((p) => p.hkl.every((v, i) => v === target[i])) ?? addPoint(target));
 
+  const tol = Number.isFinite(excitationTol) && excitationTol > 0 ? excitationTol : 0;
   function hit(point, rock, azimuth) {
     return detectorHit(point, labVector(point.g, tilt, rock, azimuth, axis));
   }
   function detectorHit(point, [x, y, z]) {
     const forward = 1 / wavelength + x;
+    if (!(forward > 1e-9)) return null;
     if (detector.project) {
       const pixel = detector.project([forward, y, z]);
       return detector.contains(pixel) ? { point, ...pixel } : null;
     }
-    return point.radius <= detector.radius + 1e-8
-      ? { point, y: (distance * y) / forward, z: (distance * z) / forward }
-      : null;
+    const py = (distance * y) / forward;
+    const pz = (distance * z) / forward;
+    const within = tol > 0 ? Math.hypot(py, pz) <= detector.radius + 1e-8 : point.radius <= detector.radius + 1e-8;
+    return within ? { point, y: py, z: pz } : null;
   }
   const supported = points.filter((p) => p.length <= maxLength);
   const intensities = structureFactors(
     cell,
     supported.map((p) => p.hkl),
+    { probe },
   );
   supported.forEach((point, i) => {
     point.intensity = intensities[i];
@@ -301,17 +351,37 @@ export function detectorModel(
   function beamInMountedFrame(rock) {
     return identity.map((v) => labVector(v, tilt, rock, 0, axis)[0]);
   }
+  function excitationError(point, beam) {
+    return Math.abs(dot3(point.g, beam) + 0.5 * wavelength * point.length ** 2);
+  }
   function onSphere(point, beam) {
-    return Math.abs(2 * dot3(point.g, beam) + wavelength * point.length ** 2) <= 1e-11 * point.length;
+    const sg = excitationError(point, beam);
+    return tol > 0 ? sg <= tol : sg <= 0.5e-11 * point.length;
   }
   function spots(rock, azimuth) {
     setAzimuth(azimuth);
     const beam = beamInMountedFrame(rock);
-    return allowed
-      .filter((point) => point.twoTheta !== null && onSphere(point, beam))
-      .sort((a, b) => a.hkl[0] - b.hkl[0] || a.hkl[1] - b.hkl[1] || a.hkl[2] - b.hkl[2])
-      .map((point) => hit(point, rock, azimuth))
-      .filter(Boolean);
+    const list = [];
+    for (const point of allowed) {
+      if (point.twoTheta === null) continue;
+      const sg = excitationError(point, beam);
+      if (tol > 0 ? sg > tol : sg > 0.5e-11 * point.length) continue;
+      const projected = hit(point, rock, azimuth);
+      if (!projected) continue;
+      if (tol > 0) {
+        const u = sg / tol;
+        projected.excitationError = sg;
+        projected.excitationWeight = Math.max(0.12, (1 - u * u) ** 2);
+      }
+      list.push(projected);
+    }
+    list.sort(
+      (a, b) =>
+        a.point.hkl[0] - b.point.hkl[0] ||
+        a.point.hkl[1] - b.point.hkl[1] ||
+        a.point.hkl[2] - b.point.hkl[2],
+    );
+    return list;
   }
   // Thin only the gray context dots for display. Scan events use every candidate.
   const stride = Math.max(1, Math.ceil(allowed.length / 900));
@@ -328,6 +398,9 @@ export function detectorModel(
     distance,
     get tilt() {
       return tilt;
+    },
+    setTilt(nextTilt) {
+      if (Number.isFinite(nextTilt)) tilt = nextTilt;
     },
     remount,
     points: displayPoints,
@@ -374,6 +447,11 @@ export function detectorModel(
     limits,
     maxAngle: maxAngle / rad,
     gMax,
+    factorLimit,
+    resolutionCapped,
+    dMin: resolutionCapped && factorLimit > 0 ? 1 / factorLimit : null,
+    probe,
+    excitationTol: tol,
     searchOnly,
   };
 }

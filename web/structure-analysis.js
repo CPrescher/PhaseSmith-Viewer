@@ -1,8 +1,8 @@
 // Pure periodic geometry and kinematic powder diffraction. The full,
 // symmetry-expanded unit cell is used, independently of display bounds.
 import { inverse3, det3, matVec } from "./crystal-math.js";
-import { maxScatteringVector, structureFactors } from "./diffraction-engine.js";
-export { xrayFormFactor } from "./diffraction-engine.js";
+import { formFactor, maxScatteringVector, structureFactors } from "./diffraction-engine.js";
+export { formFactor, xrayFormFactor } from "./diffraction-engine.js";
 import { pairName, normalizePair } from "./pair-presentation.js";
 
 const positive = (h, k, l) => h > 0 || (h === 0 && (k > 0 || (k === 0 && l > 0)));
@@ -88,17 +88,22 @@ export function distanceDistribution(structure, { rMin = 0, rMax = 6, tolerance 
  * including accidental overlap, never inferred from a crystal system.
  * Conventional unpolarized powder LP = (1+cos²2θ)/(sin²θ cosθ).
  */
-export function powderPattern(structure, { wavelength = 1.5406, twoThetaMin = 5, twoThetaMax = 90 } = {}) {
-  inRange(wavelength, 0.01, 5, "Wavelength (Å)");
-  inRange(twoThetaMin, 0.1, 170, "Minimum 2θ (°)");
-  inRange(twoThetaMax, 0.1, 170, "Maximum 2θ (°)");
+export function powderPattern(
+  structure,
+  { wavelength = 1.5406, twoThetaMin = 5, twoThetaMax = 90, probe = "xray" } = {},
+) {
+  inRange(wavelength, 0.005, 10, "Wavelength (Å)");
+  inRange(twoThetaMin, 0.05, 170, "Minimum 2θ (°)");
+  inRange(twoThetaMax, 0.05, 170, "Maximum 2θ (°)");
   if (twoThetaMin >= twoThetaMax) throw Error("Maximum 2θ must exceed minimum 2θ.");
   const { atoms, basis, inverse } = analysisCell(structure);
 
-  const qMax = 2 * Math.sin(twoThetaMax * Math.PI / 360) / wavelength;
-  if (qMax / 2 > maxScatteringVector) throw Error("PhaseSmith X-ray form factors require sin(θ)/λ ≤ 6 Å⁻¹.");
-  const qMin = 2 * Math.sin(twoThetaMin * Math.PI / 360) / wavelength;
-  const limits = [0, 1, 2].map(i => Math.floor(Math.hypot(...basis.map(row => row[i])) * qMax + 1e-9));
+  const qMax = (2 * Math.sin((twoThetaMax * Math.PI) / 360)) / wavelength;
+  if (probe !== "neutron" && qMax / 2 > maxScatteringVector) {
+    throw Error("PhaseSmith atomic form factors require sin(θ)/λ ≤ 6 Å⁻¹. Reduce maximum 2θ or increase wavelength.");
+  }
+  const qMin = (2 * Math.sin((twoThetaMin * Math.PI) / 360)) / wavelength;
+  const limits = [0, 1, 2].map((i) => Math.floor(Math.hypot(...basis.map((row) => row[i])) * qMax + 1e-9));
   if (limits.reduce((n, v) => n * (2 * v + 1), 1) > MAX_CHECKS)
     throw Error("Too many reflections; reduce maximum 2θ or increase the wavelength.");
   const lines = [];
@@ -106,7 +111,11 @@ export function powderPattern(structure, { wavelength = 1.5406, twoThetaMin = 5,
   const batch = [];
   function flush() {
     if (!batch.length) return;
-    const intensities = structureFactors({ atoms, basis }, batch.map(line => line.hkl), { powder_wavelength: wavelength });
+    const intensities = structureFactors(
+      { atoms, basis },
+      batch.map((line) => line.hkl),
+      { powder_wavelength: wavelength, probe },
+    );
     batch.forEach((line, i) => {
       if (!intensities[i]) return;
       if (lines.length >= 100_000) throw Error("Too many powder lines; reduce maximum 2θ or increase the wavelength.");
@@ -142,14 +151,67 @@ export function powderPattern(structure, { wavelength = 1.5406, twoThetaMin = 5,
   const max = rows.reduce((m, row) => Math.max(m, row.intensity), 0);
   if (rows.length > 8000) throw Error("Too many powder lines to plot; narrow the 2θ range.");
   rows.forEach(row => row.intensity = 100 * row.intensity / max);
-  return { rows, wavelength, twoThetaMin, twoThetaMax };
+  return { rows, wavelength, twoThetaMin, twoThetaMax, probe };
 }
 
-function samplePowderProfile(rows, min, max, fwhm, points) {
-  inRange(fwhm, 0.01, 2, "Peak width (° 2θ)");
-  const sigma = fwhm / Math.sqrt(8 * Math.log(2));
+/** Thompson–Cox–Hastings pseudo-Voigt FWHM (deg 2θ) and mixing parameter η. */
+export function tchParameters(twoThetaDeg, { u = 0.01, v = -0.005, w = 0.015, x = 0.02, y = 0.02 } = {}) {
+  const theta = (twoThetaDeg * Math.PI) / 360;
+  const tanT = Math.tan(theta);
+  const cosT = Math.max(Math.cos(theta), 1e-6);
+  const gammaG = Math.sqrt(Math.max(0, u * tanT * tanT + v * tanT + w));
+  const gammaL = Math.max(0, x * tanT + y / cosT);
+  const g2 = gammaG * gammaG, g3 = g2 * gammaG, g4 = g2 * g2, g5 = g4 * gammaG;
+  const l2 = gammaL * gammaL, l3 = l2 * gammaL, l4 = l2 * l2, l5 = l4 * gammaL;
+  const sum5 = g5 + 2.69269 * g4 * gammaL + 2.42843 * g3 * l2 + 4.47163 * g2 * l3 + 0.07842 * gammaG * l4 + l5;
+  const fwhm = sum5 > 0 ? sum5 ** 0.2 : 0;
+  const r = fwhm > 0 ? gammaL / fwhm : 0;
+  const eta = Math.max(0, Math.min(1, 1.36603 * r - 0.47719 * r * r + 0.11116 * r * r * r));
+  return { gammaG, gammaL, fwhm, eta };
+}
+
+function defaultProfilePoints(min, max, spec) {
+  let width = typeof spec === "number" ? spec : 0.1;
+  if (spec && typeof spec === "object" && spec.model === "tch") {
+    const a = tchParameters(Math.max(0.1, min), spec).fwhm;
+    const b = tchParameters(Math.max(0.1, (min + max) / 2), spec).fwhm;
+    width = Math.max(0.01, Math.min(a || 0.1, b || 0.1));
+  }
+  return Math.min(12000, Math.max(1600, Math.ceil(((max - min) / Math.max(width, 0.005)) * 8) + 1));
+}
+
+function samplePowderProfile(rows, min, max, profileSpec, points) {
   const y = new Float64Array(points);
   const step = (max - min) / (points - 1);
+  if (profileSpec && typeof profileSpec === "object" && profileSpec.model === "tch") {
+    const { u = 0, v = 0, w = 0, x = 0, y: ly = 0 } = profileSpec;
+    if (![u, v, w, x, ly].every(Number.isFinite)) throw Error("Enter finite TCH profile parameters.");
+    if (w < 0 || x < 0 || ly < 0) throw Error("TCH parameters W, X, and Y must be non-negative.");
+    const gNorm = 2 * Math.sqrt(Math.LN2 / Math.PI);
+    const lNorm = 2 / Math.PI;
+    for (const row of rows) {
+      const { fwhm, eta } = tchParameters(row.twoTheta, profileSpec);
+      const wEff = Math.max(fwhm, 0.005);
+      const invW = 1 / wEff;
+      const invW2 = invW * invW;
+      const cG = (1 - eta) * gNorm * invW;
+      const cL = eta * lNorm * invW;
+      const kG = 4 * Math.LN2 * invW2;
+      const kL = 4 * invW2;
+      const half = eta > 0.02 ? Math.min(15, 14 * wEff) : 3 * wEff;
+      const lo = Math.max(0, Math.ceil((row.twoTheta - half - min) / step));
+      const hi = Math.min(points - 1, Math.floor((row.twoTheta + half - min) / step));
+      for (let i = lo; i <= hi; i++) {
+        const dx = min + i * step - row.twoTheta;
+        const dx2 = dx * dx;
+        y[i] += row.intensity * (cG * Math.exp(-kG * dx2) + cL / (1 + kL * dx2));
+      }
+    }
+    return { y, step };
+  }
+  const fwhm = profileSpec;
+  inRange(fwhm, 0.005, 2, "Peak width (° 2θ)");
+  const sigma = fwhm / Math.sqrt(8 * Math.log(2));
   for (const row of rows) {
     const lo = Math.max(0, Math.ceil((row.twoTheta - 5 * sigma - min) / step));
     const hi = Math.min(points - 1, Math.floor((row.twoTheta + 5 * sigma - min) / step));
@@ -158,24 +220,24 @@ function samplePowderProfile(rows, min, max, fwhm, points) {
   return { y, step };
 }
 
-/** Unnormalized Gaussian profile peak over [min, max] for consistent zoom scaling. */
-export function powderProfilePeak(rows, min, max, fwhm, points = Math.max(1600, Math.ceil((max - min) / fwhm * 8) + 1)) {
+/** Unnormalized profile peak over [min, max] for consistent zoom scaling. */
+export function powderProfilePeak(rows, min, max, profileSpec, points = defaultProfilePoints(min, max, profileSpec)) {
   if (!rows?.length || !(max > min)) return 1;
-  const { y } = samplePowderProfile(rows, min, max, fwhm, points);
+  const { y } = samplePowderProfile(rows, min, max, profileSpec, points);
   return y.reduce((a, b) => Math.max(a, b), 0) || 1;
 }
 
-/** Gaussian visualization only; integrated line intensity is conserved
- * before scaling the displayed profile maximum to 100. Width is in 2θ. */
+/** Powder profile visualization (constant-FWHM Gaussian or TCH pseudo-Voigt);
+ * integrated line intensity is conserved before scaling the displayed maximum to 100. */
 export function powderProfile(
   rows,
   min,
   max,
-  fwhm,
-  points = Math.max(1600, Math.ceil((max - min) / fwhm * 8) + 1),
+  profileSpec,
+  points = defaultProfilePoints(min, max, profileSpec),
   normalizeTo = null,
 ) {
-  const { y, step } = samplePowderProfile(rows, min, max, fwhm, points);
+  const { y, step } = samplePowderProfile(rows, min, max, profileSpec, points);
   const peak = (normalizeTo > 0 ? normalizeTo : y.reduce((a, b) => Math.max(a, b), 0)) || 1;
   return Array.from(y, (v, i) => [min + i * step, 100 * v / peak]);
 }

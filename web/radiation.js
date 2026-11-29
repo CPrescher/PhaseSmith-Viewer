@@ -1,28 +1,89 @@
-// Shared X-ray radiation state for the Diffraction workspace (Powder,
+// Shared diffraction radiation state for the Diffraction workspace (Powder,
 // Reflection, Detector). Pure state store with no DOM dependencies.
 
-export const RADIATION_LIMITS = Object.freeze({ min: 0.01, max: 5 }); // Å
+export const RADIATION_LIMITS = Object.freeze({ min: 0.005, max: 10 }); // Å
 
-export const RADIATION_PRESETS = Object.freeze([
-  Object.freeze({ id: "cu-ka1", label: "Cu Kα₁", wavelength: 1.540598 }),
-  Object.freeze({ id: "mo-ka1", label: "Mo Kα₁", wavelength: 0.709300 }),
-  Object.freeze({ id: "mo-ka", label: "Mo Kα", wavelength: 0.71073 }),
-  Object.freeze({ id: "ag-ka1", label: "Ag Kα₁", wavelength: 0.559421 }),
-  Object.freeze({ id: "ag-ka", label: "Ag Kα", wavelength: 0.56087 }),
-]);
+export const RADIATION_PROBES = Object.freeze(["xray", "neutron", "electron"]);
 
-const PRESET_BY_ID = new Map(RADIATION_PRESETS.map((p) => [p.id, p]));
-const PRESET_TOLERANCE = 5e-5; // Å (matches 4-decimal displays like 1.5406, 0.7093, 0.5594)
-const DEFAULT_WAVELENGTH = RADIATION_PRESETS[0].wavelength;
+export const RADIATION_PROBE_LABELS = Object.freeze({
+  xray: "X-ray",
+  neutron: "Neutron",
+  electron: "Electron",
+});
 
-/** Photon energy in keV for a wavelength in Å (hc = 12.398420 keV·Å). */
+export const RADIATION_PRESETS_BY_PROBE = Object.freeze({
+  xray: Object.freeze([
+    Object.freeze({ id: "cu-ka1", label: "Cu Kα₁", wavelength: 1.540598 }),
+    Object.freeze({ id: "mo-ka1", label: "Mo Kα₁", wavelength: 0.709300 }),
+    Object.freeze({ id: "mo-ka", label: "Mo Kα", wavelength: 0.71073 }),
+    Object.freeze({ id: "ag-ka1", label: "Ag Kα₁", wavelength: 0.559421 }),
+    Object.freeze({ id: "ag-ka", label: "Ag Kα", wavelength: 0.56087 }),
+  ]),
+  neutron: Object.freeze([
+    Object.freeze({ id: "n-thermal", label: "Thermal", wavelength: 1.798 }),
+    Object.freeze({ id: "n-154", label: "Reactor 1.54", wavelength: 1.540 }),
+    Object.freeze({ id: "n-240", label: "Cold 2.40", wavelength: 2.400 }),
+  ]),
+  electron: Object.freeze([
+    Object.freeze({ id: "e-200kv", label: "200 kV", wavelength: 0.0250793 }),
+    Object.freeze({ id: "e-300kv", label: "300 kV", wavelength: 0.0196875 }),
+    Object.freeze({ id: "e-100kv", label: "100 kV", wavelength: 0.0370144 }),
+    Object.freeze({ id: "e-80kv", label: "80 kV", wavelength: 0.0417572 }),
+  ]),
+});
+
+export const RADIATION_PRESETS = RADIATION_PRESETS_BY_PROBE.xray;
+
+const PRESET_TOLERANCE = 5e-5; // Å (matches 4–5 decimal displays)
+const DEFAULT_PROBE = "xray";
+const DEFAULT_WAVELENGTH = RADIATION_PRESETS_BY_PROBE.xray[0].wavelength;
+
+export function presetsForProbe(probe = DEFAULT_PROBE) {
+  return RADIATION_PRESETS_BY_PROBE[probe] ?? RADIATION_PRESETS_BY_PROBE.xray;
+}
+
+export function normalizeProbe(probe) {
+  return RADIATION_PROBES.includes(probe) ? probe : DEFAULT_PROBE;
+}
+
+/** Photon energy in keV for an X-ray wavelength in Å (hc = 12.398420 keV·Å). */
 export const keV = (lambda) => 12.398420 / lambda;
 
-/** Return the matching preset ID for `wavelength`, or "custom". */
-export function matchRadiationPreset(wavelength) {
+/** Neutron kinetic energy in meV for a wavelength in Å (h² / 2mₙ = 81.80421 meV·Å²). */
+export const neutronMeV = (lambda) => 81.80421 / (lambda * lambda);
+
+/** Relativistic electron accelerating voltage in kV for a wavelength in Å. */
+export const electronKV = (lambda) => {
+  const pc = 12.39841984 / lambda;
+  const mc2 = 510.99895;
+  return Math.hypot(pc, mc2) - mc2;
+};
+
+/** Format probe-appropriate energy/voltage readout for a wavelength in Å. */
+export function formatRadiationEnergy(probe, lambda) {
+  if (!(Number.isFinite(lambda) && lambda > 0)) return "";
+  if (probe === "neutron") return `${neutronMeV(lambda).toFixed(1)} meV`;
+  if (probe === "electron") {
+    const kv = electronKV(lambda);
+    return kv >= 1000 ? `${(kv / 1000).toFixed(2)} MV` : `${kv.toFixed(0)} kV`;
+  }
+  return `${keV(lambda).toFixed(2)} keV`;
+}
+
+/** Amplitude unit string for a diffraction probe ("e", "fm", or "Å"). */
+export function probeAmplitudeUnit(probe) {
+  if (probe === "neutron") return "fm";
+  if (probe === "electron") return "Å";
+  return "e";
+}
+
+/** Return the matching preset ID for `wavelength` under `probe`, or "custom". */
+export function matchRadiationPreset(wavelength, probe = DEFAULT_PROBE) {
   if (!Number.isFinite(wavelength)) return "custom";
-  for (const preset of RADIATION_PRESETS) {
-    if (Math.abs(wavelength - preset.wavelength) < PRESET_TOLERANCE) return preset.id;
+  const presets = presetsForProbe(probe);
+  const tol = probe === "electron" ? 5e-6 : PRESET_TOLERANCE;
+  for (const preset of presets) {
+    if (Math.abs(wavelength - preset.wavelength) < tol) return preset.id;
   }
   return "custom";
 }
@@ -46,35 +107,47 @@ function sameLock(a, b) {
 /**
  * Shared radiation store.
  *
- * State shape: `{ preset, wavelength, lockedBy: null | { kind: "poni", name } }`.
+ * State shape: `{ probe, preset, wavelength, lockedBy: null | { kind: "poni", name } }`.
  * Emits to subscribers only when state actually changes; never recomputes
  * diffraction data itself.
  */
-export function createRadiation(initial = { preset: "cu-ka1", wavelength: DEFAULT_WAVELENGTH }) {
+export function createRadiation(
+  initial = { probe: DEFAULT_PROBE, preset: "cu-ka1", wavelength: DEFAULT_WAVELENGTH },
+) {
+  let probe = DEFAULT_PROBE;
   let wavelength = DEFAULT_WAVELENGTH;
   let preset = "cu-ka1";
   let lockedBy = null;
   const listeners = new Set();
 
   function resolveInitial(input) {
-    if (!input || typeof input !== "object") return { preset: "cu-ka1", wavelength: DEFAULT_WAVELENGTH };
+    if (!input || typeof input !== "object") {
+      return { probe: DEFAULT_PROBE, preset: "cu-ka1", wavelength: DEFAULT_WAVELENGTH };
+    }
+    const nextProbe = normalizeProbe(input.probe);
+    const presets = presetsForProbe(nextProbe);
     if (input.wavelength != null) {
       const value = Number(input.wavelength);
       if (Number.isFinite(value) && value >= RADIATION_LIMITS.min && value <= RADIATION_LIMITS.max) {
-        return { preset: matchRadiationPreset(value), wavelength: value };
+        return {
+          probe: nextProbe,
+          preset: matchRadiationPreset(value, nextProbe),
+          wavelength: value,
+        };
       }
     }
-    if (typeof input.preset === "string" && PRESET_BY_ID.has(input.preset)) {
-      const entry = PRESET_BY_ID.get(input.preset);
-      return { preset: entry.id, wavelength: entry.wavelength };
+    if (typeof input.preset === "string") {
+      const entry = presets.find((p) => p.id === input.preset);
+      if (entry) return { probe: nextProbe, preset: entry.id, wavelength: entry.wavelength };
     }
-    return { preset: "cu-ka1", wavelength: DEFAULT_WAVELENGTH };
+    return { probe: nextProbe, preset: presets[0].id, wavelength: presets[0].wavelength };
   }
 
-  ({ preset, wavelength } = resolveInitial(initial));
+  ({ probe, preset, wavelength } = resolveInitial(initial));
 
   const snapshot = () =>
     Object.freeze({
+      probe,
       preset,
       wavelength,
       lockedBy: lockedBy ? Object.freeze({ ...lockedBy }) : null,
@@ -88,22 +161,42 @@ export function createRadiation(initial = { preset: "cu-ka1", wavelength: DEFAUL
   function set(patch, { force = false } = {}) {
     if (!patch || typeof patch !== "object") return false;
     if (lockedBy && !force) return false;
+    let nextProbe = probe;
     let nextWavelength = wavelength;
     let nextPreset = preset;
+    if (patch.probe !== undefined) {
+      if (!RADIATION_PROBES.includes(patch.probe)) {
+        throw Error(`Unknown radiation probe: ${patch.probe}`);
+      }
+      nextProbe = patch.probe;
+      if (nextProbe !== probe && patch.wavelength === undefined && patch.preset === undefined) {
+        const first = presetsForProbe(nextProbe)[0];
+        nextPreset = first.id;
+        nextWavelength = first.wavelength;
+      }
+    }
+    const presets = presetsForProbe(nextProbe);
     if (patch.wavelength !== undefined) {
       nextWavelength = validateWavelength(patch.wavelength);
-      nextPreset = matchRadiationPreset(nextWavelength);
+      nextPreset = matchRadiationPreset(nextWavelength, nextProbe);
     } else if (patch.preset !== undefined) {
       if (patch.preset === "custom") {
         nextPreset = "custom";
       } else {
-        const entry = PRESET_BY_ID.get(patch.preset);
+        const entry = presets.find((p) => p.id === patch.preset);
         if (!entry) throw Error(`Unknown radiation preset: ${patch.preset}`);
         nextPreset = entry.id;
         nextWavelength = entry.wavelength;
       }
     }
-    if (Math.abs(nextWavelength - wavelength) < 1e-12 && nextPreset === preset) return false;
+    if (
+      nextProbe === probe &&
+      Math.abs(nextWavelength - wavelength) < 1e-12 &&
+      nextPreset === preset
+    ) {
+      return false;
+    }
+    probe = nextProbe;
     wavelength = nextWavelength;
     preset = nextPreset;
     emit();
@@ -118,7 +211,7 @@ export function createRadiation(initial = { preset: "cu-ka1", wavelength: DEFAUL
     let changed = !sameLock(lockedBy, nextLock);
     if (nextWavelength !== undefined && nextWavelength !== null) {
       const valid = validateWavelength(nextWavelength);
-      const matched = matchRadiationPreset(valid);
+      const matched = matchRadiationPreset(valid, probe);
       if (Math.abs(valid - wavelength) >= 1e-12 || matched !== preset) {
         wavelength = valid;
         preset = matched;
@@ -144,15 +237,17 @@ export function createRadiation(initial = { preset: "cu-ka1", wavelength: DEFAUL
   }
 
   function exportState() {
-    return { preset, wavelength };
+    return { probe, preset, wavelength };
   }
 
   function restoreState(raw) {
     const next = resolveInitial(raw);
     const changed =
+      next.probe !== probe ||
       Math.abs(next.wavelength - wavelength) >= 1e-12 ||
       next.preset !== preset ||
       lockedBy !== null;
+    probe = next.probe;
     wavelength = next.wavelength;
     preset = next.preset;
     lockedBy = null;
@@ -163,6 +258,9 @@ export function createRadiation(initial = { preset: "cu-ka1", wavelength: DEFAUL
   return {
     get state() {
       return snapshot();
+    },
+    get probe() {
+      return probe;
     },
     get wavelength() {
       return wavelength;

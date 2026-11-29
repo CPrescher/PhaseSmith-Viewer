@@ -74,7 +74,18 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
   let detectorPlane = null;
   let planes = [],
     arrows = [],
-    nextId = 0;
+    nextId = 0,
+    overlaysVisible = true;
+  const overlaysWrap = $("show-overlays-wrap");
+  const overlaysCheckbox = $("show-overlays");
+  function syncOverlayToggle() {
+    if (overlaysWrap) overlaysWrap.hidden = planes.length + arrows.length === 0;
+    if (overlaysCheckbox) overlaysCheckbox.checked = overlaysVisible;
+  }
+  overlaysCheckbox?.addEventListener("change", () => {
+    overlaysVisible = overlaysCheckbox.checked;
+    rebuild();
+  });
   const symmetry = {
     shown: false,
     filters: new Set(SYMMETRY_CATEGORIES.map((c) => c.id)),
@@ -343,12 +354,15 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
       lastRangesKey = rangesKey;
       placementCache.clear();
     }
-    renderPlanes(structure, ranges);
+    if (overlaysVisible) {
+      renderPlanes(structure, ranges);
+      renderArrows(structure);
+    }
     drawDetectorPlane();
-    renderArrows(structure);
     renderSymmetry(structure, ranges);
     refreshReadouts(structure, ranges);
-    collectLabelAnchors();
+    if (overlaysVisible) collectLabelAnchors();
+    syncOverlayToggle();
     cachedBounds.setFromObject(group);
     invalidate();
   }
@@ -1355,6 +1369,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
   }
 
   function addPlane(hkl = [1, 0, 0], { family = false, dedupe = false } = {}) {
+    overlaysVisible = true;
     if (!getStructure()) return null;
     const indices = Array.isArray(hkl) && hkl.length === 3 && hkl.every(Number.isInteger) && hkl.some((v) => v !== 0)
       ? [...hkl]
@@ -1394,6 +1409,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
   $("plane-add").onclick = () => addPlane([1, 0, 0]);
   $("arrow-add").onclick = () => {
     if (!getStructure()) return;
+    overlaysVisible = true;
     arrows.push({
       id: ++nextId,
       uvw: [0, 0, 1],
@@ -1508,6 +1524,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
         })),
         symmetry: { shown: symmetry.shown, filters: [...symmetry.filters], opacity: symmetry.opacity, hiddenTypes: [...symmetry.hiddenTypes] },
         labels: { enabled: labelsOn, includeOffsets: labelOffsets, position: labelPosition },
+        overlaysVisible,
       };
     },
     /** Apply validated session settings; invalid entries are skipped. */
@@ -1555,6 +1572,8 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
           error: "",
         }));
       const sym = state.symmetry ?? {};
+      overlaysVisible = bool(state.overlaysVisible, true);
+      syncOverlayToggle();
       symmetry.shown = bool(sym.shown, false);
       symmetry.hiddenTypes = new Set(Array.isArray(sym.hiddenTypes) ? sym.hiddenTypes.filter((s) => AXIS_TYPE_KEYS.includes(s)) : []);
       if (Array.isArray(sym.filters)) {
@@ -1580,6 +1599,8 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     },
     addPlane,
     reset() {
+      overlaysVisible = true;
+      syncOverlayToggle();
       cancelLabelRecovery();
       planes = [];
       arrows = [];

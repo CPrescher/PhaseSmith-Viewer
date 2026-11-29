@@ -113,7 +113,7 @@ async def check(browser, width, height, theme):
     await page.locator("#powder-fwhm").fill("0")
     await ready(page, column="2θ (°)", rows=3, panel="powder")
     assert await page.locator("#powder-chart .analysis-profile").count() == 0
-    await page.locator("#powder-fwhm").fill("0.005")
+    await page.locator("#powder-fwhm").fill("0.001")
     await page.wait_for_function("document.querySelector('#powder-status').textContent.includes('at least')")
     assert not await page.locator("#powder-results").is_visible()
     await page.locator("#powder-fwhm").fill("0.15")

@@ -58,6 +58,26 @@ Under **Measured powder trace**, open an XY, DAT, XYE, TXT, or CSV file with 2θ
 
 Select a calculated line, choose a **Reflection family**, and select **Explain this peak** to open the phase sum at the same wavelength. A line can contain distinct families with coincident spacings, such as cubic (511) and (333).
 
+### Peak profile models (Gaussian & TCH pseudo-Voigt)
+
+Under **Powder settings**, choose **Profile**:
+- **Gaussian (default):** Single constant **FWHM** across 2θ (enter `0` for sticks; nonzero values from `0.005°` to `2°`).
+- **TCH pV:** Thompson–Cox–Hastings pseudo-Voigt profile with angle-dependent Gaussian Caglioti parameters **U, V, W** (deg²) and Lorentzian strain/size parameters **X, Y** (deg), conserving integrated line intensity across 2θ.
+
+### Neutron diffraction
+
+Select **Neutron** in the Diffraction radiation bar to switch from X-ray form factors to PhaseSmith’s constant bound coherent neutron scattering lengths $b_c$ (in `fm`), including distinct values for hydrogen (`H`, −3.74 fm) and deuterium (`D` / `H-2`, +6.67 fm), with constant-wavelength neutron Lorentz corrections and live energy readout in `meV`. Reflection Explorer displays structure-factor amplitudes in `fm` and `|F|²` in `fm²`.
+
+### Electron diffraction (SAED)
+
+Select **Electron** in the Diffraction radiation bar to use Mott–Bethe electron atomic form factors (in `Å`) and relativistic wavelengths (presets for `80`, `100`, `200`, and `300 kV`, with live accelerating-voltage readout in `kV`).
+
+In **Detector**, Electron mode switches to a thin-foil **Selected Area Electron Diffraction (SAED)** workspace:
+- **Camera length:** Defaults to `2500 mm` (remembered separately from X-ray/Neutron distance) so low-angle SAED spots fill the detector with sub-degree reference rings.
+- **Zone `[uvw]`:** Align the electron beam along any direct-lattice zone axis (quick presets `[100]`, `[010]`, `[001]`, `[110]`, `[111]` or any custom `[u v w]`). The live **Zone `[…]`** badge in the lower-right corner of the detector updates continuously with crystallographic overbars as you tilt.
+- **Relrod $s_{\max}$:** Sets the excitation-error tolerance $|s_g| \le s_{\max}$ (in `Å⁻¹`) corresponding to thin-foil reciprocal-lattice rods (`0.020 Å⁻¹` default; `0` for exact Bragg).
+- **Double-tilt `α` & `β`:** Drag directly inside the Detector canvas to pull the Laue circle with your cursor, or use the spring-return **Pad** (2D joystick) / **Sliders** below the plots, or type exact angles in the **Tilt α** / **Tilt β** fields.
+
 ### Model limitations
 
 The calculation includes isotropic or anisotropic displacement parameters supplied by the CIF. It omits anomalous scattering, texture, absorption, and instrument-specific effects. The profile width is an illustrative Gaussian broadening. It is not a fit to measured data and does not represent crystallite size or strain.

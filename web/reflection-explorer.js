@@ -6,6 +6,7 @@ import { formatMillerIndices, clipPlaneToBox, planeOffsets, parseMillerIndices, 
 import { translatedSites, defaultRanges, rangeEdges } from "./plot-range.js";
 import { elementColor } from "./elements.js";
 import { reflection, harmonicIndices, crystalRayLayers } from "./reflection-model.js";
+import { probeAmplitudeUnit } from "./radiation.js";
 
 const ns = "http://www.w3.org/2000/svg";
 const format = value => Math.abs(value) < 1e-9 ? "0" : Number(value.toFixed(4)).toString();
@@ -177,6 +178,8 @@ export function createReflectionExplorer({
   }
   const currentWavelength = () =>
     radiation ? radiation.wavelength : Number($("reflection-wavelength")?.value ?? 1.5406);
+  const currentProbe = () => radiation?.probe ?? "xray";
+  const currentUnit = () => probeAmplitudeUnit(result?.probe ?? currentProbe());
   let active = false, dirty = true;
   const isActive = () => (embedded ? active : dialog.open);
   let structure = null, renderedStructure = null, result = null, selected = 0, reference = 0, count = 0;
@@ -556,8 +559,9 @@ export function createReflectionExplorer({
     line(chart, 22, y(0), width - 18, y(0), "var(--line-strong)");
     line(chart, x(0), 20, x(0), height - 22, "var(--line-strong)");
     const axisLabels = svg(chart, "g", { class: "phasor-axis-labels", "pointer-events": "none" });
-    text(axisLabels, width - 4, y(0) - 8, "Re (e)", "end");
-    text(axisLabels, Math.max(34, Math.min(width - 34, x(0))), 12, "Im (e)");
+    const u = currentUnit();
+    text(axisLabels, width - 4, y(0) - 8, `Re (${u})`, "end");
+    text(axisLabels, Math.max(34, Math.min(width - 34, x(0))), 12, `Im (${u})`);
     text(axisLabels, x(0) - 8, y(0) + 17, "0");
     for (const value of [tick, -tick]) {
       if (x(value) > 28 && x(value) < width - 35) text(axisLabels, x(value), y(0) + 17, format(value));
@@ -588,7 +592,7 @@ export function createReflectionExplorer({
           labels.push([lx, ly]);
         } else hiddenLabels++;
       }
-      svg(hit, "title", {}, `${groupName(contribution)} · ${format(contribution.cycles * 360)}° · ${format(Math.hypot(contribution.real, contribution.imaginary))} e`);
+      svg(hit, "title", {}, `${groupName(contribution)} · ${format(contribution.cycles * 360)}° · ${format(Math.hypot(contribution.real, contribution.imaginary))} ${u}`);
     }
     $("reflection-tag-note").hidden = hiddenLabels === 0;
     // The resultant sits below the atomic arrows with a small endpoint marker.
@@ -609,7 +613,7 @@ export function createReflectionExplorer({
     const x = value => 110 + (value - low) * scale;
     text(chart, 8, 15, "Site × count", "start");
     text(chart, x(0), 15, "0");
-    text(chart, width - 5, 15, "Re (e) · Im = 0", "end");
+    text(chart, width - 5, 15, `Re (${currentUnit()}) · Im = 0`, "end");
     line(chart, x(0), 22, x(0), height - 10, "var(--muted)", 1, "3 3");
     for (const contribution of result.groups) {
       const y = 36 + contribution.index * 23;
@@ -634,7 +638,8 @@ export function createReflectionExplorer({
     $("reflection-count").value = `${count} / ${result.groups.length}`;
     $("reflection-step-back").disabled = count === 0;
     $("reflection-step-next").disabled = count === result.groups.length;
-    $("reflection-total").textContent = `${count === result.groups.length ? "F" : "Partial F"} = ${format(total[0])} ${total[1] < -1e-9 ? "−" : "+"} ${format(Math.abs(total[1]))}i e · |F|² = ${format(total[0] ** 2 + total[1] ** 2)} e²`;
+    const u = currentUnit();
+    $("reflection-total").textContent = `${count === result.groups.length ? "F" : "Partial F"} = ${format(total[0])} ${total[1] < -1e-9 ? "−" : "+"} ${format(Math.abs(total[1]))}i ${u} · |F|² = ${format(total[0] ** 2 + total[1] ** 2)} ${u}²`;
     chart.setAttribute("aria-label", `${count} of ${result.groups.length} phase groups. ${$("reflection-total").textContent}`);
   }
 
@@ -831,7 +836,8 @@ export function createReflectionExplorer({
     const rays = rayMode();
     $("reflection-group").parentElement.hidden = rays;
     $("reflection-atom").parentElement.hidden = !rays;
-    const headers = rays ? ["Atom", "m", "Phase", "occ × f (e)", "Ref"] : ["Site", "Positions", "Phase", "Amplitude (e)"];
+    const u = currentUnit();
+    const headers = rays ? ["Atom", "m", "Phase", `occ × f (${u})`, "Ref"] : ["Site", "Positions", "Phase", `Amplitude (${u})`];
     $("reflection-columns").replaceChildren(...headers.map(title => {
       const th = document.createElement("th");
       th.textContent = title;
@@ -881,7 +887,7 @@ export function createReflectionExplorer({
     if (!structure) return;
     try {
       const hkl = parseMillerIndices($("reflection-hkl").value);
-      const next = reflection(structure, hkl, currentWavelength());
+      const next = reflection(structure, hkl, currentWavelength(), currentProbe());
       const changedNormal = result && result.normal.reduce((sum, v, i) => sum + v * next.normal[i], 0) < 1 - 1e-8;
       result = next;
       dirty = false;
@@ -914,12 +920,13 @@ export function createReflectionExplorer({
         const shift = hkl.reduce((sum,h,i) => sum + h * translation[i], 0);
         return invariant && Math.abs(shift - Math.round(shift)) > 1e-7;
       });
+      const u = currentUnit();
       $("reflection-summary").textContent = symmetryAbsent
         ? "Systematic absence: a space-group operation preserves this reciprocal vector and shifts its phase. The contributions cancel."
         : result.f2 <= result.scale ** 2 * 1e-12
         ? "The atomic contributions cancel for this structure within numerical precision. The supplied space-group operations allow this reflection."
-        : `Full-cell |F|² = ${format(result.f2)} e². Powder multiplicity and experimental intensity corrections are applied separately in Powder.`;
-      $("reflection-intensity").textContent = `(${formatMillerIndices(hkl)}) · ${format(result.f2)} e²`;
+        : `Full-cell |F|² = ${format(result.f2)} ${u}². Powder multiplicity and experimental intensity corrections are applied separately in Powder.`;
+      $("reflection-intensity").textContent = `(${formatMillerIndices(hkl)}) · ${format(result.f2)} ${u}²`;
       fillAtoms();
       fillTable();
       selectAtom(selected, clickedPosition);
