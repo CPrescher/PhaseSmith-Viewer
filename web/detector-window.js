@@ -160,12 +160,13 @@ export function createDetectorWindow({
     return {
       eye: basis.map((v) => dot3(v, axes.eye)),
       up: basis.map((v) => dot3(v, axes.up)),
-      hkl: tracked?.hkl ?? null,
+      hkl: chosen?.point?.hkl ?? tracked?.hkl ?? null,
     };
   }
   if ($("inspect-3d")) {
     $("inspect-3d").onclick = () => {
-      if (!model || !tracked?.hkl) return;
+      const hkl = chosen?.point?.hkl ?? tracked?.hkl ?? null;
+      if (!model || !hkl) return;
       const pose = currentMainPose();
       if ($("link")) $("link").checked = false;
       if ($("reveal")) $("reveal").hidden = true;
@@ -175,8 +176,9 @@ export function createDetectorWindow({
   }
   function syncMain() {
     const linked = Boolean($("link")?.checked);
+    const activeHkl = chosen?.point?.hkl ?? tracked?.hkl ?? null;
     if ($("reveal")) $("reveal").hidden = !linked;
-    if ($("inspect-3d")) $("inspect-3d").hidden = !(isActive() && model && tracked?.hkl);
+    if ($("inspect-3d")) $("inspect-3d").disabled = !(isActive() && model && activeHkl);
     if (!linked && win.classList.contains("showing-crystal")) revealCrystal(false);
     if (!isActive() || !model || !linked) return onMainView(null);
     onMainView(currentMainPose());
