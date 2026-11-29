@@ -11,6 +11,7 @@ export const TOOLS = [
   { id: "directions", label: "Directions", title: "Directions", button: "mode-directions", hint: "Direction arrows [uvw]" },
   { id: "symmetry", label: "Symmetry", title: "Symmetry", button: "mode-symmetry", hint: "Axes, planes and inversion centers" },
   { id: "sites", label: "Sites", title: "Sites & volumes", button: "mode-sites", hint: "Sites: CIF sites, labels, CN and polyhedron volumes" },
+  { id: "editor", label: "Edit", title: "Structure editor", button: "mode-editor", hint: "Edit or build a crystal structure: cell, space group, sites and CIF" },
   { id: "extent", label: "Extent", title: "Extent", button: "mode-extent", hint: "Extent: plotting range, cell edges and boundary atoms" },
   { id: "export", label: "Export", title: "Export", button: "mode-export", hint: "Export: PNG images and turntable movies" },
 ];

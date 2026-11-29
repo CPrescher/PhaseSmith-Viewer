@@ -53,6 +53,7 @@ import { createReflectionExplorer } from "./reflection-explorer.js";
 import { createRadiation } from "./radiation.js";
 import { createXrdWorkspace } from "./xrd-workspace.js";
 import { createCommandPalette } from "./command-palette.js";
+import { createStructureEditor } from "./structure-editor.js";
 import { createFileIntake } from "./file-intake.js";
 import { normalizePair, pairName as normalizedPairName } from "./pair-presentation.js";
 import {
@@ -1229,6 +1230,29 @@ function initialize() {
       };
     })(),
     onChange: () => scheduleSave(),
+  });
+  const structureEditor = createStructureEditor({
+    getStructure: () => structure,
+    getRawCif: () => currentText,
+    onApplyCif: (cif, filename, opts) => {
+      if (exporter.busy) {
+        opts?.onResult?.("Finish or cancel the active export before editing.");
+        return;
+      }
+      userIntent++;
+      load(cif, filename, undefined, null, null, { edit: opts });
+    },
+    onDownloadCif: (text, filename) => {
+      const blob = new Blob([text], { type: "chemical/x-cif;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
   });
   const powderPanel = createPowderPanel({
     radiation,
@@ -3657,6 +3681,7 @@ function initialize() {
     powderPanel.setStructure();
     reflectionExplorer.setStructure();
     diffractionDetector.setStructure();
+    structureEditor.syncFromStructure(structure);
   }
   const worker = new Worker(new URL("./import-worker.js", import.meta.url), {
     type: "module",
@@ -3676,6 +3701,11 @@ function initialize() {
     $("block").disabled = false;
     updateProjectButtons();
     if (data.error) {
+      if (task.edit) {
+        updateHistoryButtons();
+        task.edit.onResult?.(data.error);
+        return;
+      }
       if (task.project) {
         projectStatus(`Could not open ${task.project.name}: ${data.error}`, true);
         setError(`Could not open this project: ${data.error}`);
@@ -3699,11 +3729,42 @@ function initialize() {
       if (!structure) $("name").textContent = "Open a crystal structure";
       return;
     }
+    const savedEditCam = task.edit?.keepCamera && structure
+      ? {
+          position: camera.position.clone(),
+          target: controls.target.clone(),
+          up: camera.up.clone(),
+          quaternion: camera.quaternion.clone(),
+        }
+      : null;
     historyReady = false;
     clearHistoryGesture();
     currentText = task.text;
     currentFilename = task.filename;
     display(data);
+    if (savedEditCam) {
+      stopMotion();
+      camera.position.copy(savedEditCam.position);
+      camera.up.copy(savedEditCam.up);
+      camera.quaternion.copy(savedEditCam.quaternion);
+      controls.target.copy(savedEditCam.target);
+      controls.update();
+      if (extentFitsInCurrentView()) {
+        const { distance } = computeFit(true);
+        fitDistance = distance;
+        controls.maxDistance = fitDistance * 12;
+        controls.minDistance = fitDistance * 0.03;
+        camera.near = Math.max(fitDistance / 1000, 0.001);
+        camera.far = Math.max(camera.far, fitDistance * 100);
+        camera.updateProjectionMatrix();
+        invalidate();
+      } else {
+        reset(true);
+      }
+    }
+    if (task.edit) {
+      task.edit.onResult?.(null, data.atoms?.length ?? 0);
+    }
     if (task.restore) {
       try {
         // Local browser autosaves are trusted; externally imported .psv files
@@ -3752,17 +3813,17 @@ function initialize() {
     setError("The crystal reader could not start. Reload the viewer and try again.");
     console.error(e);
   };
-  function load(text, filename, block, restore = null, project = null) {
+  function load(text, filename, block, restore = null, project = null, { edit = null } = {}) {
     if (saveTimer) saveNow();
     flushHistory();
-    setError("");
+    if (!edit) setError("");
     $("loading").hidden = false;
     $("open").disabled = true;
     $("block").disabled = true;
     updateHistoryButtons();
     updateProjectButtons();
     const id = ++request;
-    pending.set(id, { id, text, filename, block, restore, project, intent: userIntent });
+    pending.set(id, { id, text, filename, block, restore, project, edit, intent: userIntent });
     worker.postMessage({ id, text, block });
   }
   async function openLibraryEntry(entry, startup = false) {
