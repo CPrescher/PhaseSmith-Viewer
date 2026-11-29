@@ -409,9 +409,10 @@ export function createAnalysisWindow({
     sync3dActions();
   }
 
-  function calculate() {
+  function calculate({ live = false } = {}) {
     stop();
-    clear();
+    const preserve = live && Boolean(result);
+    if (!preserve) clear();
     if (!win?.open) return;
     if (form && !form.checkValidity()) {
       if (status) status.textContent = "Enter valid values in the marked fields.";
@@ -420,11 +421,13 @@ export function createAnalysisWindow({
     const options = settings(),
       structure = getStructure();
     if (!structure) return;
-    if (status) {
-      status.textContent = "Calculating…";
-      status.classList.remove("error");
+    if (!preserve) {
+      if (status) {
+        status.textContent = "Calculating…";
+        status.classList.remove("error");
+      }
+      win.setAttribute("aria-busy", "true");
     }
-    win.setAttribute("aria-busy", "true");
     worker = new Worker(new URL("./analysis-worker.js", import.meta.url), { type: "module" });
     const active = worker;
     const fail = (message) => {
@@ -441,21 +444,26 @@ export function createAnalysisWindow({
       if (data.error) return fail(data.error);
       stop();
       result = data.result;
+      if (preserve) {
+        selected = -1;
+      }
       if (status) {
         status.textContent = result.rows.length
           ? `${result.rows.length.toLocaleString()} distinct distances`
           : "No pairs in this range.";
         if (result.partialOccupancy)
           status.textContent += " · Partial sites count as whole geometric sites; disorder correlations are not modeled.";
+        status.classList.remove("error");
       }
       if (csv) csv.disabled = !result.rows.length;
       if (saveSvg) saveSvg.disabled = !result.rows.length;
       if (savePng) savePng.disabled = !result.rows.length;
-      if (detail) detail.textContent = "Select a line or table row for details.";
+      if (detail && !preserve) detail.textContent = "Select a line or table row for details.";
       if ($("analysis-results")) $("analysis-results").hidden = !result.rows.length;
       renderLegend();
       renderTable();
       draw();
+      if (preserve) sync3dActions();
     };
     worker.postMessage({ structure, mode: "distances", options });
   }
@@ -856,17 +864,25 @@ export function createAnalysisWindow({
     setStructure({ live = false } = {}) {
       stop();
       if (!live) clear();
+      const prevPair = controls.pair?.value ?? "all";
       const elements = [...new Set(getStructure()?.atoms.map((a) => a.element))].sort();
       const pairs = [];
-      if (controls.pair) controls.pair.replaceChildren(new Option("All atom pairs", "all"));
       elements.forEach((a, i) =>
         elements.slice(i).forEach((b) => {
           pairs.push(pairName(a, b));
         }),
       );
       colors = pairColors(pairs);
-      if (controls.pair) [...colors.keys()].forEach((name) => controls.pair.add(new Option(name, name)));
-      if (win?.open) calculate();
+      if (controls.pair) {
+        const nextValues = ["all", ...colors.keys()];
+        const curValues = [...controls.pair.options].map((o) => o.value);
+        if (nextValues.length !== curValues.length || nextValues.some((v, i) => v !== curValues[i])) {
+          controls.pair.replaceChildren(new Option("All atom pairs", "all"));
+          [...colors.keys()].forEach((name) => controls.pair.add(new Option(name, name)));
+        }
+        controls.pair.value = nextValues.includes(prevPair) ? prevPair : "all";
+      }
+      if (win?.open) calculate({ live });
     },
     exportState: () => ({ ...settings(), mode: "distances", open: Boolean(win?.open) }),
     restoreState(raw) {
@@ -1023,9 +1039,10 @@ export function createPowderPanel({
     if ($("powder-results")) $("powder-results").hidden = true;
   }
 
-  function calculate() {
+  function calculate({ live = false } = {}) {
     stop();
-    clear();
+    const preserve = live && Boolean(result);
+    if (!preserve) clear();
     if (!active) {
       dirty = true;
       return;
@@ -1042,11 +1059,13 @@ export function createPowderPanel({
       return;
     }
     dirty = false;
-    if (status) {
-      status.textContent = "Calculating…";
-      status.classList.remove("error");
+    if (!preserve) {
+      if (status) {
+        status.textContent = "Calculating…";
+        status.classList.remove("error");
+      }
+      host?.setAttribute("aria-busy", "true");
     }
-    host?.setAttribute("aria-busy", "true");
     worker = new Worker(new URL("./analysis-worker.js", import.meta.url), { type: "module" });
     const current = worker;
     const fail = (message) => {
@@ -1609,7 +1628,7 @@ export function createPowderPanel({
       stop();
       if (!live) clear();
       dirty = true;
-      if (active) calculate();
+      if (active) calculate({ live });
     },
     exportState: () => ({
       ...settings(),

@@ -254,6 +254,7 @@ export function createStructureEditor({
   let internalApply = false;
   let previewTimer = 0;
   let lastPreviewAt = 0;
+  let lastRoundtripMs = 40;
   let previewQueued = false;
 
   const titleInput = $("editor-title");
@@ -283,8 +284,11 @@ export function createStructureEditor({
       previewQueued = true;
       return;
     }
+    // Adaptive rate limiter: cap live recalculations at ~6.5 Hz on small cells
+    // and back off automatically up to 450 ms on heavier structures.
+    const minInterval = Math.max(150, Math.min(450, Math.round(lastRoundtripMs * 1.6)));
     const elapsed = performance.now() - lastPreviewAt;
-    if (elapsed >= 80) {
+    if (elapsed >= minInterval) {
       clearTimeout(previewTimer);
       previewTimer = 0;
       lastPreviewAt = performance.now();
@@ -298,7 +302,7 @@ export function createStructureEditor({
         }
         lastPreviewAt = performance.now();
         commitModel({ keepCamera: true, preview: true });
-      }, 80 - elapsed);
+      }, minInterval - elapsed);
     }
   }
 
@@ -520,7 +524,7 @@ export function createStructureEditor({
     }
   }
 
-  function selectSite(idx, { focusAxis = null, focusLabel = false } = {}) {
+  function selectSite(idx, { focusAxis = null, focusLabel = false, focusOcc = false } = {}) {
     if (!model || !model.sites.length) return;
     selectedSiteIdx = Math.max(0, Math.min(model.sites.length - 1, idx));
     if (siteTable) {
@@ -539,6 +543,12 @@ export function createStructureEditor({
       }
     } else if (focusLabel) {
       const input = siteInspector?.querySelector(".esi-label-input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    } else if (focusOcc) {
+      const input = siteInspector?.querySelector('.esi-thermal input[aria-label^="Occupancy"]');
       if (input) {
         input.focus();
         input.select();
@@ -582,12 +592,12 @@ export function createStructureEditor({
       if (Number(site.occ) < 0.999) flags.push('<b class="est-flag-occ" title="Partial occupancy">◐</b>');
 
       row.innerHTML = `
-        <span class="est-el" data-role="el"><i style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span></span>
-        <span class="est-label">${site.label}</span>
+        <span class="est-el" data-role="el" title="Double-click to pick element"><i style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span></span>
+        <span class="est-label" title="Double-click to rename site">${site.label}</span>
         <span class="est-num" data-axis="x" title="Click to edit or nudge x">${site.x}</span>
         <span class="est-num" data-axis="y" title="Click to edit or nudge y">${site.y}</span>
         <span class="est-num" data-axis="z" title="Click to edit or nudge z">${site.z}</span>
-        <span class="est-num est-wide" data-col="occ">${Number((site.occ ?? 1).toFixed(3))}</span>
+        <span class="est-num est-wide" data-col="occ" title="Double-click to edit occupancy">${Number((site.occ ?? 1).toFixed(3))}</span>
         <span class="est-flags">${flags.join("")}</span>
       `;
       frag.append(row);
@@ -610,6 +620,10 @@ export function createStructureEditor({
     if (e.target.closest?.('[data-role="el"]')) {
       selectSite(idx);
       openElementPickerFor(idx);
+    } else if (e.target.closest?.(".est-label")) {
+      selectSite(idx, { focusLabel: true });
+    } else if (e.target.closest?.('[data-col="occ"]')) {
+      selectSite(idx, { focusOcc: true });
     }
   });
   siteTable?.addEventListener("keydown", (e) => {
@@ -752,7 +766,18 @@ export function createStructureEditor({
       commitModel({ keepCamera: true, label: `Remove site ${removed}` });
     });
     actions.append(dupBtn, delBtn);
-    head.append(elBtn, labelInput, chSelect, actions);
+    const speciesGroup = document.createElement("div");
+    speciesGroup.className = "esi-species";
+    speciesGroup.append(elBtn, chSelect);
+
+    const labelWell = document.createElement("label");
+    labelWell.className = "esi-well esi-label-well";
+    const labelPrefix = document.createElement("span");
+    labelPrefix.className = "esi-prefix";
+    labelPrefix.textContent = "Site";
+    labelWell.append(labelPrefix, labelInput);
+
+    head.append(speciesGroup, labelWell, actions);
 
     // Row 2: Fractional coordinates (inline-prefix wells) + dedicated tuner slot right below
     const coordHeader = document.createElement("div");
@@ -990,6 +1015,7 @@ export function createStructureEditor({
     const cif = generateCif({ ...model, adpMode });
     if (cifArea && activeTab === "cif") cifArea.value = cif;
     const filename = `${(model.title || "custom").replace(/[^A-Za-z0-9._-]+/g, "_")}.cif`;
+    const startedAt = performance.now();
     applying = true;
     internalApply = true;
     if (!preview) setStatus("Updating structure…");
@@ -1000,6 +1026,7 @@ export function createStructureEditor({
       onResult: (errorMsg, atomCount) => {
         applying = false;
         internalApply = false;
+        lastRoundtripMs = Math.max(10, performance.now() - startedAt);
         if (errorMsg) {
           setStatus(errorMsg, true);
         } else {
