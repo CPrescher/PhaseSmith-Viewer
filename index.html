@@ -409,11 +409,8 @@
               <button id="mode-pairs" type="button" class="rail-button" data-tool="pairs" aria-pressed="false" title="Bonds and polyhedra: bonds, polyhedra, cutoffs and face opacity">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="7" r="3"/><path d="M8.4 15.2 15.6 8.8"/></svg><span class="rail-label">Bonds &amp;<span class="rail-long"> polyhedra</span></span><span class="rail-hint" aria-hidden="true">bonds, polyhedra, cutoffs and face opacity</span>
             </button>
-              <button id="mode-sites" type="button" class="rail-button" data-tool="sites" aria-pressed="false" title="Sites: CIF sites, labels, CN and polyhedron volumes">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M10 9v11"/></svg><span class="rail-label">Sites</span><span class="rail-hint" aria-hidden="true">CIF sites, labels, CN and polyhedron volumes</span>
-            </button>
-              <button id="mode-editor" type="button" class="rail-button" data-tool="editor" aria-pressed="false" title="Edit or build a crystal structure: cell, space group, sites and CIF">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="rail-label">Edit</span><span class="rail-hint" aria-hidden="true">Edit or build a crystal structure</span>
+              <button id="mode-sites" type="button" class="rail-button" data-tool="sites" aria-pressed="false" title="Structure: sites, cell, symmetry, coordination shells and CIF">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M10 9v11"/></svg><span class="rail-label">Structure</span><span class="rail-hint" aria-hidden="true">sites, cell, symmetry, coordination shells and CIF</span>
             </button>
               <button id="overlay-menu" data-launcher-group type="button" class="rail-button" aria-controls="overlay-choices" hidden aria-expanded="false" title="Planes, directions and symmetry">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5zM3 14l9 5 9-5"/></svg><span class="rail-label">Overlays</span><span class="rail-hint" aria-hidden="true">Planes, directions and symmetry</span>
@@ -691,89 +688,103 @@
               </div>
             </section>
             <section id="tool-window-sites" class="tool-window" data-tool="sites" hidden>
-              <div class="tool-window-body">
-                <section class="sites-panel" aria-labelledby="sites-title">
-                  <div class="section-title">
-                    <h2 id="sites-title">Sites</h2>
-                    <label
-                      class="chip"
-                      title="Show each independent CIF site once, before symmetry expansion"
-                      ><input id="asym-toggle" type="checkbox" /><span
-                        >Asymmetric unit</span
-                      ></label
-                    ><label class="chip" title="CIF site labels on visible atoms"
-                      ><input id="labels-toggle" type="checkbox" /><span
-                        >Site labels</span
-                      ></label
-                    >
-                  </div>
-                  <p id="asym-note" class="note" role="status" hidden></p>
-                  <p class="note" id="shell-summary" aria-live="polite" hidden>Select a site to inspect its periodic neighbors.</p>
-                  <div class="table-scroll">
-                    <table id="site-table" class="data-table">
-                      <caption class="sr-only">
-                        Independent CIF sites
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Site</th>
-                          <th scope="col">El</th>
-                          <th scope="col">x</th>
-                          <th scope="col">y</th>
-                          <th scope="col">z</th>
-                          <th scope="col">Occ</th>
-                        </tr>
-                      </thead>
-                      <tbody></tbody>
-                    </table>
-                  </div>
-                  <h3 class="table-title">Site coordination</h3>
-                  <div id="shell-controls" hidden>
-                    <label class="ps-well" title="All-ligand cutoff distance in Å"><span class="ps-prefix">Cutoff</span><input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Auto"><span class="ps-unit">Å</span></label>
-                    <label title="Draw the neighbor hull around the visible copy of this site closest to the center of the plotted structure."><input type="checkbox" id="shell-outline" checked> Show coordination shell</label>
-                    <div class="table-scroll"><table class="data-table"><thead><tr><th>Ligand</th><th>Element</th><th>Distance (Å)</th><th>Count</th></tr></thead><tbody id="shell-ligands"></tbody></table></div>
-                  </div>
-                  <h3 class="table-title">Polyhedra</h3>
-                  <div class="table-scroll">
-                    <table id="poly-table" class="data-table">
-                      <caption class="sr-only">
-                        Coordination polyhedra by central site: neighbor count
-                        and physical volume
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Center</th>
-                          <th scope="col">Pair</th>
-                          <th scope="col">CN</th>
-                          <th scope="col">V (Å³)</th>
-                        </tr>
-                      </thead>
-                      <tbody></tbody>
-                    </table>
-                  </div>
-                  <p id="poly-note" class="note"></p>
-                </section>
-                <button
-                  id="warnings"
-                  class="warnings"
-                  type="button"
-                  aria-expanded="false"
-                  hidden
-                ></button>
-              </div>
-            </section>
-            <section id="tool-window-editor" class="tool-window" data-tool="editor" hidden>
               <div class="tool-window-body editor-body">
-                <div class="editor-toolbar">
-                  <select id="editor-template" aria-label="Create structure from template" title="Start a new structure from a template"></select>
-                  <button id="editor-export-cif" type="button" class="secondary" title="Download current structure as a CIF file">Export CIF</button>
-                </div>
-                <div class="editor-tabs" role="tablist" aria-label="Structure editor sections">
-                  <button type="button" role="tab" data-editor-tab="cell" aria-pressed="true" aria-selected="true">Cell &amp; Sym</button>
-                  <button type="button" role="tab" data-editor-tab="sites" aria-pressed="false" aria-selected="false">Sites</button>
+                <div class="editor-tabs" role="tablist" aria-label="Structure sections">
+                  <button type="button" role="tab" data-editor-tab="sites" aria-pressed="true" aria-selected="true">Sites</button>
+                  <button type="button" role="tab" data-editor-tab="cell" aria-pressed="false" aria-selected="false">Cell &amp; Sym</button>
                   <button type="button" role="tab" data-editor-tab="cif" aria-pressed="false" aria-selected="false">CIF</button>
                 </div>
-                <div data-editor-pane="cell" class="editor-pane">
+                <div data-editor-pane="sites" class="editor-pane editor-sites-pane">
+                  <section class="sites-panel" aria-labelledby="sites-title">
+                    <h2 id="sites-title" class="sr-only">Sites</h2>
+                    <div class="editor-sites-head">
+                      <div class="editor-sites-title">
+                        <span class="editor-eyebrow">Asymmetric sites</span>
+                        <output id="editor-site-count" class="editor-count-pill">0</output>
+                      </div>
+                      <div class="editor-sites-head-actions">
+                        <button id="editor-add-site" type="button" class="secondary editor-add-btn">+ Add</button>
+                        <div class="editor-adp-toggle" role="group" aria-label="Thermal displacement parameter unit">
+                          <button type="button" data-adp-mode="B_iso" aria-pressed="true">B<sub>iso</sub></button>
+                          <button type="button" data-adp-mode="U_iso" aria-pressed="false">U<sub>iso</sub></button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="editor-sites-workspace">
+                      <div class="table-scroll">
+                        <table id="site-table" class="data-table">
+                          <caption class="sr-only">
+                            Independent CIF sites
+                          </caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Site</th>
+                              <th scope="col">El</th>
+                              <th scope="col">x</th>
+                              <th scope="col">y</th>
+                              <th scope="col">z</th>
+                              <th scope="col">Occ</th>
+                            </tr>
+                          </thead>
+                          <tbody></tbody>
+                        </table>
+                      </div>
+                      <section id="editor-site-inspector" class="editor-site-inspector" aria-label="Selected site inspector"></section>
+                    </div>
+                    <div class="section-title">
+                      <label
+                        class="chip"
+                        title="Show each independent CIF site once, before symmetry expansion"
+                        ><input id="asym-toggle" type="checkbox" /><span
+                          >Asymmetric unit</span
+                        ></label
+                      ><label class="chip" title="CIF site labels on visible atoms"
+                        ><input id="labels-toggle" type="checkbox" /><span
+                          >Site labels</span
+                        ></label
+                      >
+                    </div>
+                    <p id="asym-note" class="note" role="status" hidden></p>
+                    <p class="note" id="shell-summary" aria-live="polite" hidden>Select a site to inspect its periodic neighbors.</p>
+                    <h3 class="table-title">Site coordination</h3>
+                    <div id="shell-controls" hidden>
+                      <label class="ps-well" title="All-ligand cutoff distance in Å"><span class="ps-prefix">Cutoff</span><input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Auto"><span class="ps-unit">Å</span></label>
+                      <label title="Draw the neighbor hull around the visible copy of this site closest to the center of the plotted structure."><input type="checkbox" id="shell-outline" checked> Show coordination shell</label>
+                      <div class="table-scroll"><table class="data-table"><thead><tr><th>Ligand</th><th>Element</th><th>Distance (Å)</th><th>Count</th></tr></thead><tbody id="shell-ligands"></tbody></table></div>
+                    </div>
+                    <h3 class="table-title">Polyhedra</h3>
+                    <div class="table-scroll">
+                      <table id="poly-table" class="data-table">
+                        <caption class="sr-only">
+                          Coordination polyhedra by central site: neighbor count
+                          and physical volume
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Center</th>
+                            <th scope="col">Pair</th>
+                            <th scope="col">CN</th>
+                            <th scope="col">V (Å³)</th>
+                          </tr>
+                        </thead>
+                        <tbody></tbody>
+                      </table>
+                    </div>
+                    <p id="poly-note" class="note"></p>
+                  </section>
+                  <button
+                    id="warnings"
+                    class="warnings"
+                    type="button"
+                    aria-expanded="false"
+                    hidden
+                  ></button>
+                </div>
+                <div data-editor-pane="cell" class="editor-pane" hidden>
+                  <div class="editor-toolbar">
+                    <select id="editor-template" aria-label="Create structure from template" title="Start a new structure from a template"></select>
+                    <button id="editor-export-cif" type="button" class="secondary" title="Download current structure as a CIF file">Export CIF</button>
+                  </div>
                   <label class="editor-field">
                     <span>Structure name</span>
                     <input id="editor-title" type="text" placeholder="Custom Structure" autocomplete="off" />
@@ -799,25 +810,6 @@
                     <label class="ps-well"><span class="ps-prefix">γ</span><input id="editor-gamma" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
                   </div>
                   <p class="note">Locked parameters follow the chosen crystal system automatically.</p>
-                </div>
-                <div data-editor-pane="sites" class="editor-pane editor-sites-pane" hidden>
-                  <div class="editor-sites-head">
-                    <div class="editor-sites-title">
-                      <span class="editor-eyebrow">Asymmetric sites</span>
-                      <output id="editor-site-count" class="editor-count-pill">0</output>
-                    </div>
-                    <div class="editor-sites-head-actions">
-                      <button id="editor-add-site" type="button" class="secondary editor-add-btn">+ Add</button>
-                      <div class="editor-adp-toggle" role="group" aria-label="Thermal displacement parameter unit">
-                        <button type="button" data-adp-mode="B_iso" aria-pressed="true">B<sub>iso</sub></button>
-                        <button type="button" data-adp-mode="U_iso" aria-pressed="false">U<sub>iso</sub></button>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="editor-sites-workspace">
-                    <div id="editor-site-table" class="editor-site-table" role="grid" aria-label="Asymmetric sites"></div>
-                    <section id="editor-site-inspector" class="editor-site-inspector" aria-label="Selected site inspector"></section>
-                  </div>
                 </div>
                 <div data-editor-pane="cif" class="editor-pane" hidden>
                   <textarea id="editor-cif-text" class="editor-cif-text" spellcheck="false" aria-label="Raw CIF source"></textarea>

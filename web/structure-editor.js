@@ -236,11 +236,14 @@ export function createStructureEditor({
   onDownloadCif,
 }) {
   const $ = (id) => document.getElementById(id);
-  const root = $("tool-window-editor");
+  const root = $("tool-window-sites");
   if (!root) {
     return {
       syncFromStructure() {},
       loadTemplate() {},
+      switchTab() {},
+      selectSiteByLabel() {},
+      openElementPickerByLabel() {},
       isEditing: () => false,
     };
   }
@@ -321,7 +324,7 @@ export function createStructureEditor({
   document.addEventListener("click", (e) => {
     if (!tuner.isOpen()) return;
     if (tuner.el.contains(e.target)) return;
-    if (e.target.closest?.(".esi-coord-field, .editor-site-table [data-axis], .editor-cell-grid label")) return;
+    if (e.target.closest?.(".esi-coord-field, .editor-site-table [data-axis], #site-table [data-axis], .editor-cell-grid label")) return;
     tuner.close();
   });
 
@@ -498,10 +501,28 @@ export function createStructureEditor({
   // ---- Master-Detail Sites Tab --------------------------------------------
 
   function patchSiteRow(idx) {
-    if (!siteTable || !model || !model.sites[idx]) return;
+    if (!model || !model.sites[idx]) return;
+    const site = model.sites[idx];
+    // Patch the unified #site-table row live during drags
+    const tr = $("site-table")?.tBodies?.[0]?.rows?.[idx];
+    if (tr) {
+      tr.dataset.site = site.label;
+      const cells = tr.cells;
+      if (cells[0]) cells[0].textContent = site.label;
+      if (cells[1]) {
+        const dot = cells[1].querySelector(".site-el-dot");
+        const sup = formatChargeSup(site.charge);
+        if (dot) dot.style.background = elementColor(site.element);
+        cells[1].innerHTML = `<span class="site-el-dot" style="background:${elementColor(site.element)}" aria-hidden="true"></span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}`;
+      }
+      if (cells[2]) cells[2].textContent = String(site.x ?? "0");
+      if (cells[3]) cells[3].textContent = String(site.y ?? "0");
+      if (cells[4]) cells[4].textContent = String(site.z ?? "0");
+      if (cells[5]) cells[5].textContent = String(Number((site.occ ?? 1).toFixed(3)));
+    }
+    if (!siteTable) return;
     const row = siteTable.querySelector(`.est-row[data-site="${idx}"]`);
     if (!row) return;
-    const site = model.sites[idx];
     const elCell = row.querySelector(".est-el");
     if (elCell) {
       const sup = formatChargeSup(site.charge);
@@ -557,9 +578,10 @@ export function createStructureEditor({
   }
 
   function renderSiteTable() {
-    if (!siteTable || !model) return;
+    if (!model) return;
     if (siteCountOut) siteCountOut.textContent = String(model.sites.length);
     selectedSiteIdx = Math.max(0, Math.min(model.sites.length - 1, selectedSiteIdx));
+    if (!siteTable) return;
     siteTable.setAttribute("aria-rowcount", String(model.sites.length));
 
     const frag = document.createDocumentFragment();
@@ -1212,11 +1234,28 @@ export function createStructureEditor({
     renderAll();
   }
 
-  switchTab("cell");
+  function selectSiteByLabel(label, opts = {}) {
+    if (!model || !model.sites.length) return;
+    const idx = model.sites.findIndex((s) => s.label === label);
+    if (idx >= 0) selectSite(idx, opts);
+  }
+  function openElementPickerByLabel(label) {
+    if (!model || !model.sites.length) return;
+    const idx = model.sites.findIndex((s) => s.label === label);
+    if (idx >= 0) {
+      selectSite(idx);
+      openElementPickerFor(idx);
+    }
+  }
+
+  switchTab("sites");
 
   return {
     syncFromStructure,
     loadTemplate,
+    switchTab,
+    selectSiteByLabel,
+    openElementPickerByLabel,
     isEditing: () => applying,
   };
 }

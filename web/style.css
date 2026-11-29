@@ -6213,13 +6213,51 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 /* ==========================================================================
    Structure Editor (#tool-window-editor)
    ========================================================================== */
-#tool-window-editor {
+#app[data-profile="floating"] #tool-window-sites {
   min-width: min(340px, calc(100vw - 16px));
 }
-#tool-window-editor .editor-body {
+#tool-window-sites .editor-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-body {
+  gap: 4px;
+  padding-top: 2px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-tabs {
+  padding: 2px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-tabs button {
+  min-height: 24px;
+  padding: 1px 6px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-sites-pane {
+  gap: 3px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-sites-head {
+  gap: 4px;
+  min-height: 22px;
+}
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-add-btn,
+#app:is([data-profile="sheet"], [data-profile="side"]) #tool-window-sites .editor-adp-toggle button {
+  min-height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+#app[data-profile="side"] #tool-window-sites #site-table th,
+#app[data-profile="side"] #tool-window-sites #site-table td {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+@media (max-height: 400px) {
+  #tool-window-sites .sites-panel {
+    display: flex;
+    flex-direction: column;
+  }
+  #tool-window-sites .editor-sites-head {
+    order: 2;
+  }
 }
 .editor-toolbar {
   display: flex;
