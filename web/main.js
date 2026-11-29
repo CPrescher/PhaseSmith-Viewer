@@ -198,14 +198,19 @@ function initialize() {
   function setProjection(mode, { save = true } = {}) {
     const next = mode === "perspective" ? "perspective" : "ortho";
     if (projectionMode === next && viewCamera === (next === "perspective" ? perspCamera : orthoCamera)) return;
+    const wasAtFit = isAtFit();
     projectionMode = next;
     viewCamera = next === "perspective" ? perspCamera : orthoCamera;
     const btn = $("projection-toggle");
     if (btn) {
       btn.setAttribute("aria-pressed", String(next === "perspective"));
     }
-    syncViewCamera();
-    invalidate();
+    if (wasAtFit && structure) {
+      reset(true);
+    } else {
+      syncViewCamera();
+      invalidate();
+    }
     if (save) scheduleSave();
   }
   if ($("projection-toggle")) {
@@ -2675,39 +2680,10 @@ function initialize() {
           i & 4 ? box.max.z : box.min.z,
         ),
     );
-  function reset(keepOrientation = false) {
-    if (!keepOrientation) selection = [];
-    updateSelection();
-    // Fit what is drawn — cell edges, atom spheres, physical polyhedra
-    // and planes/arrows/symmetry elements — by its projected extent
-    // in the orientation being shown (orthographic view), not by a
-    // bounding sphere, which framed elongated cells far too small.
-    const bounds = fitBounds.clone().union(latticeTools.bounds());
-    const target = bounds.getCenter(new THREE.Vector3());
-    const direction = keepOrientation
-      ? camera.position.clone().sub(controls.target).normalize()
-      : new THREE.Vector3(0.68, 0.48, 0.8).normalize();
-    // The first fit precedes the first frame and camera placement. Show its
-    // direction readout now to reserve the same space as every later fit.
-    updateViewReadout(direction);
-    const viewUp = keepOrientation ? camera.up.clone() : new THREE.Vector3(0, 1, 0);
-    const basis = new THREE.Matrix4().lookAt(direction, new THREE.Vector3(), viewUp);
-    const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
-    let minRight = Infinity, maxRight = -Infinity,
-      minUp = Infinity, maxUp = -Infinity;
-    const offset = new THREE.Vector3();
-    const extend = (point, radius = 0) => {
-      offset.copy(point).sub(target);
-      const x = offset.dot(right), y = offset.dot(up);
-      minRight = Math.min(minRight, x - radius);
-      maxRight = Math.max(maxRight, x + radius);
-      minUp = Math.min(minUp, y - radius);
-      maxUp = Math.max(maxUp, y + radius);
-    };
-    for (const corner of fitCorners) extend(corner);
-    if (atoms.length <= 200000) for (const a of atoms) extend(a.position, a.radius ?? 0);
-    else for (const corner of boxCorners(fitBounds)) extend(corner);
+  function forEachFitPoint(fn) {
+    for (const corner of fitCorners) fn(corner, 0);
+    if (atoms.length <= 200000) for (const a of atoms) fn(a.position, a.radius ?? 0);
+    else for (const corner of boxCorners(fitBounds)) fn(corner, 0);
     const extra = new THREE.Box3();
     for (const faces of faceMeshes.values()) {
       if (!faces.visible) continue;
@@ -2715,22 +2691,119 @@ function initialize() {
       extra.union(faces.geometry.boundingBox);
     }
     extra.union(latticeTools.bounds());
-    if (!extra.isEmpty()) for (const corner of boxCorners(extra)) extend(corner);
-    // A world-space bounding-box center can look off-center after rotation,
-    // especially with a skew cell or unequal atom sizes. Center the actual
-    // projected extent without tilting away from the requested lattice axis.
-    target.addScaledVector(right, (minRight + maxRight) / 2)
-      .addScaledVector(up, (minUp + maxUp) / 2);
+    if (!extra.isEmpty()) for (const corner of boxCorners(extra)) fn(corner, 0);
+  }
+  function computeFit(keepOrientation = false) {
+    const bounds = fitBounds.clone().union(latticeTools.bounds());
+    const target = bounds.getCenter(new THREE.Vector3());
+    const direction = keepOrientation
+      ? camera.position.clone().sub(controls.target).normalize()
+      : new THREE.Vector3(0.68, 0.48, 0.8).normalize();
+    const viewUp = keepOrientation ? camera.up.clone() : new THREE.Vector3(0, 1, 0);
+    const basis = new THREE.Matrix4().lookAt(direction, new THREE.Vector3(), viewUp);
+    const right = new THREE.Vector3().setFromMatrixColumn(basis, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(basis, 1);
+    let minRight = Infinity, maxRight = -Infinity,
+      minUp = Infinity, maxUp = -Infinity;
+    const offset = new THREE.Vector3();
+    forEachFitPoint((point, radius) => {
+      offset.copy(point).sub(target);
+      const x = offset.dot(right), y = offset.dot(up);
+      minRight = Math.min(minRight, x - radius);
+      maxRight = Math.max(maxRight, x + radius);
+      minUp = Math.min(minUp, y - radius);
+      maxUp = Math.max(maxUp, y + radius);
+    });
+    if (Number.isFinite(minRight)) {
+      target.addScaledVector(right, (minRight + maxRight) / 2)
+        .addScaledVector(up, (minUp + maxUp) / 2);
+    }
     const halfRight = Math.max((maxRight - minRight) / 2, 0.5);
     const halfUp = Math.max((maxUp - minUp) / 2, 0.5);
-    // Canvas toolbars sit along the top and bottom edges; fit the crystal
-    // between them. Settings overlays never influence this fit.
     const height = viewport.clientHeight || 1;
-    const clear = { x: 0, y: 0, w: viewport.clientWidth || 1, h: height };
-    const usable = Math.max(clear.h - 2 * overlayReserve(), clear.h * 0.7);
-    const halfHeight =
-      Math.max(halfUp * (height / usable), halfRight * (height / Math.max(clear.w, 1))) * 1.06;
-    fitDistance = halfHeight / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const width = Math.max(viewport.clientWidth || 1, 1);
+    const usable = Math.max(height - 2 * overlayReserve(), height * 0.7);
+    const usableScale = usable / height;
+    const aspect = width / height;
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const tanH = tanV * aspect;
+    const orthoDist =
+      (Math.max(halfUp / usableScale, halfRight / aspect) * 1.06) / tanV;
+    let perspDist = orthoDist;
+    if (projectionMode === "perspective") {
+      forEachFitPoint((point, radius) => {
+        offset.copy(point).sub(target);
+        const x = Math.abs(offset.dot(right)) + radius;
+        const y = Math.abs(offset.dot(up)) + radius;
+        const z = offset.dot(direction);
+        const reqY = z + (y * 1.06) / (tanV * usableScale);
+        const reqX = z + (x * 1.06) / tanH;
+        if (reqY > perspDist) perspDist = reqY;
+        if (reqX > perspDist) perspDist = reqX;
+      });
+    }
+    return {
+      target,
+      direction,
+      distance: projectionMode === "perspective" ? perspDist : orthoDist,
+    };
+  }
+  function extentFitsInCurrentView() {
+    if (!structure || fitBounds.isEmpty()) return false;
+    syncViewCamera();
+    const height = viewport.clientHeight || 1;
+    const width = Math.max(viewport.clientWidth || 1, 1);
+    const usable = Math.max(height - 2 * overlayReserve(), height * 0.7);
+    const maxY = 0.96 * (usable / height);
+    const maxX = 0.96;
+    const aspect = width / height;
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const orthoHalfH = Math.max((orthoCamera.top - orthoCamera.bottom) / 2, 1e-6);
+    const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(viewCamera.quaternion);
+    const ndc = new THREE.Vector3();
+    const toPoint = new THREE.Vector3();
+    let fits = true;
+    forEachFitPoint((point, radius) => {
+      if (!fits) return;
+      ndc.copy(point).project(viewCamera);
+      if (!Number.isFinite(ndc.x) || !Number.isFinite(ndc.y) || !Number.isFinite(ndc.z)) {
+        fits = false;
+        return;
+      }
+      let rNdcY;
+      if (projectionMode === "perspective") {
+        const depth = toPoint.copy(point).sub(perspCamera.position).dot(camForward);
+        if (depth <= perspCamera.near + radius) {
+          fits = false;
+          return;
+        }
+        rNdcY = radius / (depth * tanV);
+      } else {
+        rNdcY = radius / orthoHalfH;
+      }
+      const rNdcX = rNdcY / aspect;
+      if (
+        Math.abs(ndc.x) + rNdcX > maxX ||
+        Math.abs(ndc.y) + rNdcY > maxY ||
+        ndc.z < -0.99 ||
+        ndc.z > 0.99
+      ) {
+        fits = false;
+      }
+    });
+    return fits;
+  }
+  function reset(keepOrientation = false) {
+    if (!keepOrientation) selection = [];
+    updateSelection();
+    // Fit what is drawn — cell edges, atom spheres, physical polyhedra
+    // and planes/arrows/symmetry elements — by its projected extent
+    // in the active projection mode (orthographic or perspective).
+    const { target, direction, distance } = computeFit(keepOrientation);
+    // The first fit precedes the first frame and camera placement. Show its
+    // direction readout now to reserve the same space as every later fit.
+    updateViewReadout(direction);
+    fitDistance = distance;
     stopMotion();
     if (!keepOrientation) camera.up.set(0, 1, 0);
     camera.position.copy(target).addScaledVector(direction, fitDistance);
@@ -3890,7 +3963,20 @@ function initialize() {
       const sites = plotSites(next);
       plotRanges = next;
       build(true, sites);
-      reset(true);
+      if (extentFitsInCurrentView()) {
+        // New extent already fits completely inside the current view: preserve
+        // the user's zoom & pan, only refreshing zoom limits for the new size.
+        const { distance } = computeFit(true);
+        fitDistance = distance;
+        controls.maxDistance = fitDistance * 12;
+        controls.minDistance = fitDistance * 0.03;
+        camera.near = Math.max(fitDistance / 1000, 0.001);
+        camera.far = Math.max(camera.far, fitDistance * 100);
+        camera.updateProjectionMatrix();
+        invalidate();
+      } else {
+        reset(true);
+      }
       writeRanges();
     } catch (error) {
       $("range-error").textContent = error.message;
