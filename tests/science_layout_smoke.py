@@ -29,15 +29,8 @@ async def check(browser, w, h):
         assert await page.locator('#detector-window').bounding_box()==parent, 'Options must restore the tablet inspector'
         assert (await diagnostics(page))['camera']==camera
     if w==667:
-        await page.locator('#detector-link').check()
-        await page.locator('#detector-reveal').tap(); await settle(page)
-        label = page.locator('#detector-link').locator('..')
-        label_box = await label.bounding_box()
-        dock = await page.locator('#detector-window').bounding_box()
-        assert label_box['y']+label_box['height']<=dock['y']+dock['height']-5, (label_box,dock)
-        assert await hit(page.locator('#detector-link'))
-        await page.locator('#detector-link').tap()
-        assert not await page.locator('#detector-link').is_checked()
+        assert await page.locator('#detector-inspect-3d').is_visible()
+        assert await hit(page.locator('#detector-inspect-3d'))
     if w in (375,390):
         await page.locator('#xrd-tab-reflection').tap()
         await page.locator('#reflection-hkl').fill('0 2 1');await page.locator('#reflection-hkl').press('Enter')

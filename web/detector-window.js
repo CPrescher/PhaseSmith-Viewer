@@ -137,10 +137,12 @@ export function createDetectorWindow({
     win.querySelector(".detector-body")?.scrollTo(0, 0);
   }
   if ($("reveal")) $("reveal").onclick = () => revealCrystal(!win.classList.contains("showing-crystal"));
-  $("link").addEventListener("change", () => {
-    if ($("reveal")) $("reveal").hidden = !$("link").checked;
-    if (!$("link").checked) revealCrystal(false);
-  });
+  if ($("link")) {
+    $("link").addEventListener("change", () => {
+      if ($("reveal")) $("reveal").hidden = !$("link").checked;
+      if (!$("link").checked) revealCrystal(false);
+    });
+  }
   const plotSize = new ResizeObserver(() => {
     if (isActive()) {
       redrawSphere();
@@ -165,24 +167,25 @@ export function createDetectorWindow({
     $("inspect-3d").onclick = () => {
       if (!model || !tracked?.hkl) return;
       const pose = currentMainPose();
-      $("link").checked = false;
+      if ($("link")) $("link").checked = false;
       if ($("reveal")) $("reveal").hidden = true;
       if (win.classList.contains("showing-crystal")) revealCrystal(false);
       onInspect3D(pose);
     };
   }
   function syncMain() {
-    if ($("reveal")) $("reveal").hidden = !$("link").checked;
+    const linked = Boolean($("link")?.checked);
+    if ($("reveal")) $("reveal").hidden = !linked;
     if ($("inspect-3d")) $("inspect-3d").hidden = !(isActive() && model && tracked?.hkl);
-    if (!$("link").checked && win.classList.contains("showing-crystal")) revealCrystal(false);
-    if (!isActive() || !model || !$("link").checked) return onMainView(null);
+    if (!linked && win.classList.contains("showing-crystal")) revealCrystal(false);
+    if (!isActive() || !model || !linked) return onMainView(null);
     onMainView(currentMainPose());
   }
   function deactivate() {
     active = false;
     stopStep();
     if ($("options")?.open) $("options").close();
-    closedRotation = model && $("link").checked ? getMainRotation() : null;
+    closedRotation = model && $("link")?.checked ? getMainRotation() : null;
     onMainView(null, true);
   }
   function close() {
@@ -360,7 +363,7 @@ export function createDetectorWindow({
       await saveBlob(new Blob([rows.join("\n")], { type: "text/csv" }), "phasesmith-rotation-wedge.csv");
     } catch (error) { $("coverage").textContent = error.message; }
   };
-  $("project").onclick = () => document.getElementById("project-save").click();
+  if ($("project")) $("project").onclick = () => document.getElementById("project-save").click();
   function align(fitFromExplorer = false) {
     const hkl = parseMillerIndices($("hkl").value);
     configure(hkl);
@@ -484,7 +487,7 @@ export function createDetectorWindow({
     syncRadiationNote();
     if (!embedded && !win.open) show();
     safely(() => {
-      const resume = startingView && model && closedRotation && $("link").checked;
+      const resume = startingView && model && closedRotation && $("link")?.checked;
       const previous = closedRotation;
       closedRotation = null;
       if (startingView && !resume) sphereCamera.reset();
@@ -862,7 +865,7 @@ export function createDetectorWindow({
       message = "";
       render();
     });
-  $("link").onchange = syncMain;
+  if ($("link")) $("link").onchange = syncMain;
   document.getElementById("ewald-beam").onclick = sphereCamera.alongBeam;
   document.getElementById("ewald-in").onclick = () => sphereCamera.zoom(1.25);
   document.getElementById("ewald-out").onclick = () => sphereCamera.zoom(0.8);
@@ -917,7 +920,7 @@ export function createDetectorWindow({
         calibration:activeCalibration, manual: panel ? previousGeometry : null,
         outline:$("outline").value, wavelength:model.wavelength, distance:model.distance,
         diameter:$("diameter").value, width:$("width").value, height:$("height").value,
-        camera:{...sphereCamera.view}, ring:$("ring").checked, link:$("link").checked,
+        camera:{...sphereCamera.view}, ring:$("ring").checked, link:Boolean($("link")?.checked),
         pointSize:$("point-size").value, animate:$("animate").checked,
         wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value};
     },
@@ -936,7 +939,7 @@ export function createDetectorWindow({
       $("poni").value = $("poni-status").textContent = "";
       $("outline").disabled = $("distance").disabled = $("diameter").disabled = false;
       $("outline").value = "circle";
-      $("link").checked = false;
+      if ($("link")) $("link").checked = false;
       for (const id of ["wavelength", "distance", "width", "height", "diameter", "from", "to", "cone"])
         if ($(id)) $(id).value = state?.[id] ?? $(id).defaultValue;
       $("wedge").open = state?.wedge === true;
@@ -976,7 +979,7 @@ export function createDetectorWindow({
         $("point-scale").value = $("point-size").value + "%";
         $("ring").checked = state.ring !== false;
         $("animate").checked = state.animate === true;
-        $("link").checked = state.link === true;
+        if ($("link")) $("link").checked = state.link === true;
         sphereCamera.restore(state.camera);
         message = "";
         updateCrossings();
@@ -990,7 +993,7 @@ export function createDetectorWindow({
       snapRemainder = null;
     },
     rotateSpecimen(cameraFromCrystal, degreesPerPixel) {
-      if (!model || !isActive() || !$("link").checked) return;
+      if (!model || !isActive() || !$("link")?.checked) return;
       stopStep();
       const { right, up, eye } = cameraAxes(sphereCamera.view);
       let end = matMul(transpose([right, up, eye]), cameraFromCrystal);
@@ -1021,7 +1024,7 @@ export function createDetectorWindow({
     },
     setStructure() {
       stopStep();
-      if (closedRotation) $("link").checked = false;
+      if (closedRotation && $("link")) $("link").checked = false;
       closedRotation = null;
       model = null;
       dirty = false;

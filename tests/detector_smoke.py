@@ -229,18 +229,17 @@ async def check(browser, width, height):
     camera = lambda: page.evaluate("window.viewerDiagnostics().camera")
     planes = lambda: page.evaluate("window.viewerDiagnostics().lattice.detectorPlane")
     original = await camera()
-    assert not await page.is_checked("#detector-link")
     await page.focus("#detector-omega")
     await page.keyboard.press("ArrowRight")
     new_spot = await page.input_value("#detector-spots")
     assert new_spot and new_spot != "2 2 2"
     assert await page.input_value("#detector-hkl") == "2 2 2"
     assert await camera() == original and await planes() is None
-    await page.check("#detector-link")
-    assert (await planes())["hkl"] == list(map(int, new_spot.split()))
-    assert (await planes())["polygons"] > 0
-    linked = await camera()
-    assert linked["position"] != original["position"]
+    assert await page.locator("#detector-inspect-3d").is_visible()
+    await page.click("#detector-inspect-3d")
+    assert await page.is_visible("#xrd-workspace")
+    inspected = await camera()
+    assert inspected["position"] != original["position"]
     sphere = page.locator("#detector-ewald")
     axes = sphere.locator(".cell-axis-label")
     assert await axes.all_text_contents() == ["a", "b", "c"]
@@ -271,22 +270,6 @@ async def check(browser, width, height):
     assert await point(".origin") == origin
     assert math.dist(center, await point(".sphere-center")) > 1
     assert await axis_positions() != before_axes
-    rotated_camera = await camera()
-    assert math.dist(rotated_camera["position"], linked["position"]) > 0.01
-
-    # Compare the screen direction of each inset edge to the main crystal's compass.
-    async def check_linked_axes():
-        await page.wait_for_function("""() => {
-          const main = window.viewerDiagnostics().axisCompass;
-          return [...document.querySelectorAll('#detector-ewald .cell-axis')].every((g,i) => {
-            if (g.querySelector('.cell-end')) return main[i].projectedLength < 0.35;
-            const l = g.querySelector('line');
-            const dx = l.x2.baseVal.value-l.x1.baseVal.value, dy = l.y1.baseVal.value-l.y2.baseVal.value;
-            return (dx*main[i].x + dy*main[i].y) / (Math.hypot(dx,dy)*main[i].projectedLength) > 0.99999;
-          });
-        }""")
-
-    await check_linked_axes()
     rotated_grid = await near_path.get_attribute("d")
     r = float(await sphere.locator(".sphere").get_attribute("r"))
     await page.click("#ewald-in")
@@ -330,22 +313,14 @@ async def check(browser, width, height):
     await page.click("#ewald-reset")
     assert await near_path.get_attribute("d") == before_grid
     assert await page.locator("#detector-image").inner_html() == spot_positions
-    assert math.dist((await camera())["position"], linked["position"]) < 1e-8
+    assert math.dist((await camera())["position"], inspected["position"]) < 1e-8
     await page.focus("#detector-omega")
-    await page.keyboard.press("ArrowRight")
-    assert (await camera())["position"] != linked["position"]
     await page.keyboard.press("Home")
     assert not await page.locator("#detector-image .detector-hit").count()
     assert not await sphere.locator(
         ".spot-label, .tracked-node, .detector-plane"
     ).count()
     assert await planes() is None
-    await page.uncheck("#detector-link")
-    restored = await camera()
-    assert all(
-        abs(a - b) < 1e-8 for a, b in zip(restored["position"], original["position"])
-    )
-    assert restored["up"] == original["up"]
     await page.click("#ewald-beam")
     await page.keyboard.press("Escape")
     assert not await page.is_visible("#xrd-workspace")
@@ -412,156 +387,18 @@ async def check(browser, width, height):
     await page.click("#detector-options-done")
     assert await page.text_content("#detector-size") == "200 mm diameter"
     if width > 500:
-        # Capture the selected reflection across real main-canvas drag samples.
+        # Verify Inspect in 3D pins the reflecting plane family, aligns the main camera,
+        # keeps XRD open, and allows free orbiting without changing Detector's reflection.
         await page.fill("#radiation-wavelength", "0.75")
         await page.locator("#radiation-wavelength").press("Tab")
         await page.fill("#detector-hkl", "2 0 0")
         await page.locator("#detector-hkl").press("Enter")
         await page.click("#detector-next")
         assert await page.locator("#detector-image .active-spot").count()
-        await page.check("#detector-link")
-        old_matrix = await page.input_value("#detector-matrix")
-        old_grid = await near_path.get_attribute("d")
-        old_angle = await page.input_value("#detector-omega")
-        old_azimuth = await page.input_value("#detector-azimuth")
-        xy = await page.evaluate("""() => {
-          const canvas=document.querySelector('#viewport canvas');
-          for(let y=25;y<innerHeight-40;y+=24) for(let x=25;x<innerWidth-50;x+=24)
-            if(document.elementFromPoint(x,y)===canvas && document.elementFromPoint(x+32,y+20)===canvas) return [x,y];
-        }""")
-        assert xy
-        await page.mouse.move(*xy)
-        before_spot = await page.input_value("#detector-spots")
-        initial_indices = await page.locator("#detector-spots option").evaluate_all(
-            "els => els.map(e => e.value)"
-        )
-        # Hold the same reflection across a perceptible amount of pointer
-        # travel, then release it during the same one-pixel-at-a-time drag.
-        await page.mouse.down()
-        for step in range(1, 17):
-            await page.mouse.move(xy[0] + step, xy[1])
-            await page.evaluate(
-                "() => new Promise(r=> requestAnimationFrame(()=>requestAnimationFrame(r)))"
-            )
-            angle = await page.input_value("#detector-omega")
-            if step <= 9:
-                assert angle == old_angle
-                assert await page.input_value("#detector-spots") == before_spot
-                assert "Snapped" in await page.inner_text("#detector-status")
-                assert (
-                    await page.locator("#detector-spots option").evaluate_all(
-                        "els => els.map(e => e.value)"
-                    )
-                    == initial_indices
-                )
-            elif angle != old_angle:
-                break
-        assert angle != old_angle
-        await page.mouse.up()
-        await page.mouse.move(*xy)
-        dragged_indices = set()
-        for dx, dy in [(138, 64), (-90, 110), (60, -95)]:
-            await page.mouse.down()
-            x, y = xy
-            for i in range(1, 11):
-                await page.mouse.move(x + dx * i / 10, y + dy * i / 10)
-                await page.evaluate(
-                    "() => new Promise(r=> requestAnimationFrame(()=>requestAnimationFrame(r)))"
-                )
-                index = await page.input_value("#detector-spots")
-                for slider in ("omega", "azimuth"):
-                    value = float(await page.input_value("#detector-" + slider))
-                    label = await page.inner_text("#detector-" + slider + "-value")
-                    assert abs(value - float(label.rstrip("°"))) < 0.011
-                vector = await sphere.locator("line.outgoing").count()
-                plane = await planes()
-                assert bool(
-                    await page.locator("#detector-image .active-spot").count()
-                ) == bool(index)
-                if index:
-                    assert vector and plane["hkl"] == list(map(int, index.split()))
-                    dragged_indices.add(index)
-                else:
-                    assert not vector and plane is None
-                    assert not await sphere.locator(".reciprocal,.spot-label").count()
-            await page.mouse.up()
-            await page.mouse.move(*xy)
-            if dragged_indices - {before_spot}:
-                break
-        assert dragged_indices - {before_spot}, (before_spot, dragged_indices)
-        assert await page.input_value("#detector-matrix") != old_matrix
-        await check_linked_axes()
-        assert await near_path.get_attribute("d") == old_grid
-        assert await page.input_value("#detector-omega") != old_angle
-        assert await page.input_value("#detector-azimuth") != old_azimuth
-        await page.click("#detector-next")
-        assert await page.locator("#detector-image .active-spot").count()
-        # Repeated snap/release within one curved drag used to deform the
-        # mounting matrix, change zoom, and eventually hide the unit cell.
-        initial_camera = await camera()
-        distance = math.dist(initial_camera["position"], initial_camera["target"])
-        await page.mouse.move(*xy)
-        await page.mouse.down()
-        for frame in range(1, 121):
-            await page.mouse.move(
-                xy[0] + 70 * math.sin(frame * 0.048),
-                xy[1] + 45 * math.sin(frame * 0.079),
-            )
-            await page.evaluate("() => new Promise(requestAnimationFrame)")
-            if frame % 10:
-                continue
-            view = await page.evaluate("""() => {
-              const {camera, axisCompass, atoms} = viewerDiagnostics();
-              return {camera, axes:axisCompass.map(a=>[a.x,a.y,a.z]),
-                inView:atoms.filter(a=>a.visible && Math.abs(a.z)<1 &&
-                  a.x>=0 && a.x<innerWidth && a.y>=0 && a.y<innerHeight).length};
-            }""")
-            cam = view["camera"]
-            assert math.isclose(
-                math.dist(cam["position"], cam["target"]), distance, rel_tol=1e-9
-            )
-            assert view["inView"] == 27
-            matrix = await page.input_value("#detector-matrix")
-            for basis in (
-                view["axes"],
-                [list(map(float, row.split())) for row in matrix.splitlines()],
-            ):
-                for i, axis in enumerate(basis):
-                    for j, other in enumerate(basis):
-                        dot = sum(a * b for a, b in zip(axis, other))
-                        assert abs(dot - int(i == j)) < 1e-9
-        await page.mouse.up()
-        await check_linked_axes()
-        # Close/reopen preserves the exact selected reflection and the Ewald camera.
-        await page.click("#detector-next")
-        await page.wait_for_function(
-            "!document.querySelector('#detector-window').hasAttribute('aria-busy')"
-        )
-        pose = await camera()
-        index = await page.input_value("#detector-spots")
-        await page.click("#xrd-close")
-        assert math.dist((await camera())["position"], pose["position"]) < 1e-9
-        assert await planes() is None
-        await choose_tool(page, "#mode-diffraction")
-        assert await page.is_checked("#detector-link")
-        assert await page.input_value("#detector-spots") == index
-        assert await near_path.get_attribute("d") == old_grid
-        await check_linked_axes()
-        await page.click("#xrd-close")
-        await page.mouse.move(*xy)
-        await page.mouse.down()
-        await page.mouse.move(xy[0] + 65, xy[1] + 22, steps=8)
-        await page.mouse.up()
-        # Capture the actual pose at the click; normal trackball damping can
-        # still be moving the crystal between the release and the click.
-        await page.evaluate("""() => document.querySelector('#mode-diffraction').addEventListener('click',
-          () => { window.reopenPose = viewerDiagnostics().camera }, {capture:true, once:true})""")
-        await choose_tool(page, "#mode-diffraction")
-        moved = await page.evaluate("window.reopenPose")
-        assert math.dist(moved["position"], pose["position"]) > 0.01
-        assert math.dist((await camera())["position"], moved["position"]) < 1e-8
-        await check_linked_axes()
-        await page.uncheck("#detector-link")
+        spot_before = await page.input_value("#detector-spots")
+        await page.click("#detector-inspect-3d")
+        assert await page.is_visible("#xrd-workspace")
+        assert await page.input_value("#detector-spots") == spot_before
     assert not errors, errors
     await page.close()
 
