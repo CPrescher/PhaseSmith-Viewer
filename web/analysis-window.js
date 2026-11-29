@@ -1254,15 +1254,14 @@ export function createPowderPanel({
   });
   form?.addEventListener("input", (event) => {
     const target = event.target;
+    if (target === profileModelSelect) return;
     if (
-      target === profileModelSelect ||
       target === tchControls.u ||
       target === tchControls.v ||
       target === tchControls.w ||
       target === tchControls.x ||
       target === tchControls.y
     ) {
-      syncProfileUI();
       profilePeakCache = null;
       if (result) draw();
       onChange();
@@ -1815,6 +1814,7 @@ export function createPowderPanel({
         if (tchControls[key]) tchControls[key].value = String(val);
       }
       syncProfileUI();
+      lastProbe = currentProbe();
       if (yScaleSelect) yScaleSelect.value = Y_SCALES.includes(state.yScale) ? state.yScale : "linear";
       const nextXAxis = X_AXES.includes(state.xAxis) ? state.xAxis : "2theta";
       if (xAxisSelect) xAxisSelect.value = nextXAxis;

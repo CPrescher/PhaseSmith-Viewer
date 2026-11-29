@@ -3137,7 +3137,8 @@ body:has(.analysis-window[open], #reflection-explorer[open], #xrd-workspace:not(
 .detector-views figure { display: grid; grid-template-rows: subgrid; grid-row: span 3; margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
 .detector-views figcaption { align-self: center; padding: 8px 10px 0; font-size: 13px; font-weight: 600; }
 .detector-views small { font-weight: 400; color: var(--muted); margin-left: 4px; }
-.detector-views figure > svg { display: block; align-self: stretch; width: 100%; height: 100%; min-width: 0; min-height: 0; contain: size; user-select: none; -webkit-user-select: none; touch-action: none; }
+.detector-views figure > svg { display: block; align-self: stretch; width: 100%; height: 100%; min-width: 0; min-height: 0; contain: size; user-select: none; -webkit-user-select: none; }
+#detector-ewald, #detector-window[data-probe="electron"] #detector-image { touch-action: none; }
 .detector-views svg text { font: 11px system-ui, sans-serif; fill: var(--muted); user-select: none; -webkit-user-select: none; }
 .detector-views .sphere { fill: var(--analysis-pair-4); fill-opacity: .08; stroke: var(--analysis-pair-4); }
 .detector-views .sensor { fill: var(--panel); stroke: var(--line-strong); }

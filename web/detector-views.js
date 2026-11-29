@@ -238,7 +238,8 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
   }
   drawAxisGlyph(spindle, isElectron ? "+α" : "+ω", "spindle", 26);
   if (isElectron) {
-    drawAxisGlyph([0, 1, 0], "+β", "spindle", 22);
+    const betaAxis = labVector([0, 1, 0], 0, rock, azimuth, model.axis);
+    drawAxisGlyph(betaAxis, "+β", "spindle", 22);
   }
 
   // The direct unit cell uses the same mounting, spindle angle, and beam spin.

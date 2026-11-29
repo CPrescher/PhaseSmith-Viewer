@@ -162,7 +162,7 @@ async def check(browser, width, height):
         )
         # Move the workspace inward so a leftward resize has actual viewport space.
         title = await page.locator("#xrd-head").bounding_box()
-        drag_x = title["x"] + title["width"] - 56
+        drag_x = title["x"] + title["width"] - 104
         drag_y = title["y"] + 8
         await page.mouse.move(drag_x, drag_y)
         await page.mouse.down()

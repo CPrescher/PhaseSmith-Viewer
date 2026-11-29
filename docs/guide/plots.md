@@ -80,7 +80,7 @@ In **Detector**, Electron mode switches to a thin-foil **Selected Area Electron 
 
 ### Model limitations
 
-The calculation includes isotropic or anisotropic displacement parameters supplied by the CIF. It omits anomalous scattering, texture, absorption, and instrument-specific effects. The profile width is an illustrative Gaussian broadening. It is not a fit to measured data and does not represent crystallite size or strain.
+The calculation includes isotropic or anisotropic displacement parameters supplied by the CIF. It omits anomalous scattering, dynamical multiple scattering, texture, absorption, and instrument-specific effects. Electron scattering uses neutral-atom Mott–Bethe form factors; SAED spot sizes apply a smooth relrod excitation-error display envelope rather than full dynamical Bloch-wave intensities. Powder broadening (Gaussian or TCH pseudo-Voigt) is a visual simulation rather than a Rietveld fit.
 
 Form factors require **sin(θ)/λ ≤ 6 Å⁻¹**. If that limit is exceeded, decrease the maximum 2θ or increase the wavelength. If the browser work limit is reached, narrowing the angular range can help.
 

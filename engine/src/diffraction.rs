@@ -5,7 +5,7 @@ use phasesmith_crystallography::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// Mott–Bethe prefactor m₀e² / (8π²ε₀h²) = 1 / (8π²a₀) in Å⁻¹.
+/// Neutral-atom Mott–Bethe prefactor m₀e² / (8πε₀h²) = 1 / (8π²a₀) in Å⁻¹.
 const MOTT_BETHE_SCALE: f64 = 0.023_933_650_833_969_83;
 
 #[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]

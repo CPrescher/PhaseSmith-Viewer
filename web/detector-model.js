@@ -157,7 +157,7 @@ export function detectorModel(
   let limits = limitsFor(factorLimit);
   let candidateCount = countFor(limits);
   let searchOnly = candidateCount > 160000 || candidateCount * atoms.length > 20000000;
-  if (searchOnly && factorLimit > 1.5) {
+  if (searchOnly && (probe === "electron" || wavelength < 0.25) && factorLimit > 1.5) {
     const budget = Math.min(25000, Math.floor(8_000_000 / Math.max(1, atoms.length)));
     let capped = factorLimit;
     for (let iter = 0; iter < 6; iter++) {
@@ -191,7 +191,7 @@ export function detectorModel(
   const requested =
     target && (points.find((p) => p.hkl.every((v, i) => v === target[i])) ?? addPoint(target));
 
-  const tol = Number.isFinite(excitationTol) && excitationTol > 0 ? excitationTol : 0;
+  let tol = Number.isFinite(excitationTol) && excitationTol > 0 ? excitationTol : 0;
   function hit(point, rock, azimuth) {
     return detectorHit(point, labVector(point.g, tilt, rock, azimuth, axis));
   }
@@ -451,7 +451,12 @@ export function detectorModel(
     resolutionCapped,
     dMin: resolutionCapped && factorLimit > 0 ? 1 / factorLimit : null,
     probe,
-    excitationTol: tol,
+    get excitationTol() {
+      return tol;
+    },
+    setExcitationTol(nextTol) {
+      tol = Number.isFinite(nextTol) && nextTol > 0 ? nextTol : 0;
+    },
     searchOnly,
   };
 }

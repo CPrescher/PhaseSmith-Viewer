@@ -63,6 +63,8 @@ export function createDetectorWindow({
   let edTiltMode = "pad"; // "pad" | "sliders"
   let savedNonElectronDistance = "100";
   let savedElectronDistance = "2500";
+  let savedNonElectronMount = null; // { mounting, customMount, spindle, tilt }
+  let restoringState = false;
   let edVelAlpha = 0,
     edVelBeta = 0,
     edRaf = 0,
@@ -118,6 +120,7 @@ export function createDetectorWindow({
   };
   function syncEdControls() {
     const isElectron = currentProbe() === "electron";
+    if (win) win.dataset.probe = currentProbe();
     const bar = $("ed-bar");
     if (bar) bar.hidden = !isElectron;
     const anglesWrap = $("angles");
@@ -473,7 +476,7 @@ export function createDetectorWindow({
         model.tilt.toFixed(1) +
         "°. Point area follows log-scaled PhaseSmith |F|² (100% = strongest in this search).";
     const crossingsEl = $("crossings");
-    if (model.excitationTol > 0 || model.stops.length > 180) {
+    if (model.excitationTol > 0) {
       crossingsEl.replaceChildren();
     } else {
       const marks = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -699,7 +702,7 @@ export function createDetectorWindow({
     syncEdControls();
     const nextProbe = currentProbe();
     let switchedToElectron = false;
-    if (!panel && nextProbe !== lastDetectorProbe) {
+    if (!panel && !restoringState && nextProbe !== lastDetectorProbe) {
       const distEl = $("distance");
       if (distEl) {
         if (nextProbe === "electron") {
@@ -711,9 +714,21 @@ export function createDetectorWindow({
         }
       }
       switchedToElectron = nextProbe === "electron";
+      if (switchedToElectron) {
+        savedNonElectronMount = {
+          mounting: mounting.map((r) => [...r]),
+          customMount,
+          spindle: [...spindle],
+          tilt: model?.tilt ?? 0,
+        };
+      } else if (lastDetectorProbe === "electron" && savedNonElectronMount) {
+        mounting = savedNonElectronMount.mounting.map((r) => [...r]);
+        customMount = savedNonElectronMount.customMount;
+        spindle = [...savedNonElectronMount.spindle];
+      }
       lastDetectorProbe = nextProbe;
     }
-    if (lockingPoni) return;
+    if (lockingPoni || restoringState) return;
     if (isActive() && model) {
       safely(() => {
         if (switchedToElectron) {
@@ -727,13 +742,17 @@ export function createDetectorWindow({
             edBeta = 0;
           }
           configure(null, 0);
+        } else if (nextProbe === "electron") {
+          configure(null, edBeta);
         } else {
+          const restoredTilt = savedNonElectronMount?.tilt ?? 0;
+          savedNonElectronMount = null;
           edBeta = 0;
-          configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
+          configure(model?.requested?.hkl ?? null, restoredTilt);
         }
         tracked = null;
         message = "";
-        render(switchedToElectron ? null : chosen?.point);
+        render(switchedToElectron || nextProbe === "electron" ? null : chosen?.point);
       });
     } else if (model) {
       dirty = true;
@@ -1205,18 +1224,27 @@ export function createDetectorWindow({
     edPad.addEventListener("pointercancel", releasePad);
     edPad.addEventListener("lostpointercapture", releasePad);
     edPad.addEventListener("keydown", (e) => {
+      if (!model || currentProbe() !== "electron") return;
       const step = e.shiftKey ? 1 : 0.1;
+      const wrapSigned = (deg) => {
+        const w = ((deg + 180) % 360 + 360) % 360 - 180;
+        return Number(w.toFixed(3));
+      };
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
-        rock = signedAngle(rock) + (e.key === "ArrowRight" ? step : -step);
-        message = "";
-        render();
+        safely(() => {
+          rock = wrapSigned(signedAngle(rock) + (e.key === "ArrowRight" ? step : -step));
+          message = "";
+          render();
+        });
       } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
-        edBeta += e.key === "ArrowUp" ? step : -step;
-        model?.setTilt(edBeta);
-        message = "";
-        render();
+        safely(() => {
+          edBeta = wrapSigned(edBeta + (e.key === "ArrowUp" ? step : -step));
+          model.setTilt(edBeta);
+          message = "";
+          render();
+        });
       }
     });
   }
@@ -1243,7 +1271,7 @@ export function createDetectorWindow({
     });
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", release);
-    el.addEventListener("change", release);
+    el.addEventListener("blur", release);
   };
   wireSpringSlider("ed-spring-alpha", "ed-rate-alpha", "alpha");
   wireSpringSlider("ed-spring-beta", "ed-rate-beta", "beta");
@@ -1319,7 +1347,7 @@ export function createDetectorWindow({
     syncEdControls();
     if (!model || !isActive()) return;
     safely(() => {
-      configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
+      model.setExcitationTol(currentExcitationTol());
       message = "";
       render(chosen?.point);
     });
@@ -1373,12 +1401,26 @@ export function createDetectorWindow({
         diameter:$("diameter").value, width:$("width").value, height:$("height").value,
         camera:{...sphereCamera.view}, ring:$("ring").checked, link:Boolean($("link")?.checked),
         pointSize:$("point-size").value, animate:$("animate").checked,
-        wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value};
+        wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value,
+        edBeta, edTiltMode, zone:$("zone")?.value ?? "1 0 0", relrod:$("relrod")?.value ?? "0.02",
+        savedElectronDistance, savedNonElectronDistance};
     },
     restoreState(state) {
+      restoringState = true;
+      try {
       if (isActive()) close();
       stopStep();
+      stopEdTiltLoop();
       resetMountForm();
+      savedNonElectronMount = null;
+      lastDetectorProbe = currentProbe();
+      edBeta = Number.isFinite(state?.edBeta) ? state.edBeta : 0;
+      edTiltMode = state?.edTiltMode === "sliders" ? "sliders" : "pad";
+      if (typeof state?.savedElectronDistance === "string") savedElectronDistance = state.savedElectronDistance;
+      if (typeof state?.savedNonElectronDistance === "string") savedNonElectronDistance = state.savedNonElectronDistance;
+      if ($("zone") && typeof state?.zone === "string") $("zone").value = state.zone;
+      if ($("relrod") && state?.relrod != null) $("relrod").value = String(state.relrod);
+      syncEdControls();
       closedRotation = null;
       model = activeCalibration = pendingCalibration = panel = null;
       calibrationVersion++;
@@ -1439,6 +1481,9 @@ export function createDetectorWindow({
         tracked = activeSpots.find(s => s.point.hkl.join() === state.tracked?.join())?.point ?? model.requested;
         render(selectedSpot?.point);
       });
+      } finally {
+        restoringState = false;
+      }
     },
     beginSpecimenDrag() {
       snapRemainder = null;
