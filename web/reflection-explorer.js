@@ -62,7 +62,7 @@ export function createReflectionExplorer({
       <button type="button" id="reflection-close" class="window-button" aria-label="Close reflection explorer">✕</button>
     </header>`}
     <form id="reflection-form" class="reflection-toolbar">
-      <label>h k l<input id="reflection-hkl" value="1 1 1" required aria-label="Reflection Miller indices" spellcheck="false" /></label>
+      <label class="ps-well reflection-hkl-well"><span class="ps-prefix">(hkl)</span><input id="reflection-hkl" value="1 1 1" required aria-label="Reflection Miller indices" spellcheck="false" /></label>
       <button type="submit">Show</button>
       <div class="reflection-harmonics" role="group" aria-label="Harmonics">
         <button id="reflection-previous" type="button" aria-label="Previous harmonic">←</button>
