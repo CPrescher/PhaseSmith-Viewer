@@ -20,6 +20,15 @@ import { createPeriodicTablePicker } from "./periodic-table.js";
 
 const ELEMENT_RE = /^[A-Z][a-z]?$/;
 const formatChargeLabel = (q) => (q === 0 ? "0" : q > 0 ? `+${q}` : String(q));
+const formatChargeSup = (q) => {
+  const n = Math.trunc(Number(q) || 0);
+  if (n === 0) return "";
+  const sign = n > 0 ? "+" : "−";
+  const mag = Math.abs(n);
+  return mag === 1 ? sign : `${mag}${sign}`;
+};
+
+const DUP_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5h2"/></svg>`;
 
 // Rubberband velocity curve matching the bond-cutoff tuner:
 // deadzone near center, ultra-fine cubic ramp for small nudges, faster at edges.
@@ -30,7 +39,7 @@ function rubberbandRate(normOffset, maxRate) {
   return Math.sign(normOffset) * maxRate * (0.04 * t + 0.96 * t * t * t);
 }
 
-// Reusable rubberband velocity tuner attached to any numeric/coordinate input.
+// Single-line rubberband velocity tuner (mirrors Bond Cutoff's speed track).
 function createRubberbandTuner({ onLive, onCommit }) {
   const wrap = document.createElement("div");
   wrap.className = "cutoff-tuner editor-tuner";
@@ -38,6 +47,10 @@ function createRubberbandTuner({ onLive, onCommit }) {
 
   const row = document.createElement("div");
   row.className = "tuner-row";
+
+  const badge = document.createElement("span");
+  badge.className = "editor-tuner-badge";
+
   const down = document.createElement("button");
   down.type = "button";
   down.className = "step-button";
@@ -83,13 +96,10 @@ function createRubberbandTuner({ onLive, onCommit }) {
   done.textContent = "✓";
   done.title = "Close";
 
-  const labelEl = document.createElement("span");
-  labelEl.className = "editor-tuner-label";
+  row.append(badge, down, track, up, done);
+  wrap.append(row);
 
-  row.append(down, track, up, done);
-  wrap.append(labelEl, row);
-
-  let active = null; // { title, getValue, setValue, step, quantum, maxRate, min, max, input }
+  let active = null;
   let drag = null;
 
   function showDeflection(px) {
@@ -203,7 +213,8 @@ function createRubberbandTuner({ onLive, onCommit }) {
   function open(anchorContainer, cfg) {
     stopDrag(false);
     active = cfg;
-    labelEl.textContent = cfg.title;
+    badge.textContent = cfg.badge || cfg.title;
+    badge.title = cfg.title;
     anchorContainer.append(wrap);
     wrap.hidden = false;
     showDeflection(0);
@@ -238,6 +249,7 @@ export function createStructureEditor({
   let model = null;
   let activeTab = "cell";
   let adpMode = "B_iso"; // "B_iso" | "U_iso"
+  let selectedSiteIdx = 0;
   let applying = false;
   let internalApply = false;
   let previewTimer = 0;
@@ -249,7 +261,9 @@ export function createStructureEditor({
   const sgList = $("editor-sg-list");
   const sgBadge = $("editor-sg-system");
   const volumeOut = $("editor-volume");
-  const sitesList = $("editor-sites-list");
+  const siteTable = $("editor-site-table");
+  const siteInspector = $("editor-site-inspector");
+  const siteCountOut = $("editor-site-count");
   const cifArea = $("editor-cif-text");
   const statusEl = $("editor-status");
   const templateSelect = $("editor-template");
@@ -264,8 +278,6 @@ export function createStructureEditor({
     gamma: $("editor-gamma"),
   };
 
-  // Throttle (not debounce!) live preview updates so holding & dragging the
-  // rubberband tuner continuously streams 3D + XRD updates while dragging.
   function schedulePreviewCommit() {
     if (applying) {
       previewQueued = true;
@@ -300,13 +312,14 @@ export function createStructureEditor({
     },
   });
 
-  // Dismiss rubberband tuner when clicking outside the tuner and editor inputs
-  document.addEventListener("pointerdown", (e) => {
+  // Dismiss rubberband tuner on click (after target button click fires so
+  // closing the tuner never shifts a button out from under the pointer).
+  document.addEventListener("click", (e) => {
     if (!tuner.isOpen()) return;
     if (tuner.el.contains(e.target)) return;
-    if (e.target.closest?.(".editor-coord-field, .editor-cell-grid label")) return;
+    if (e.target.closest?.(".esi-coord-field, .editor-site-table [data-axis], .editor-cell-grid label")) return;
     tuner.close();
-  }, true);
+  });
 
   if (templateSelect) {
     templateSelect.replaceChildren(
@@ -349,7 +362,8 @@ export function createStructureEditor({
       for (const b of root.querySelectorAll(".editor-adp-toggle button[data-adp-mode]")) {
         b.setAttribute("aria-pressed", String(b.dataset.adpMode === adpMode));
       }
-      renderSites();
+      renderSiteTable();
+      renderInspector();
       if (activeTab === "cif" && cifArea && model) {
         cifArea.value = generateCif({ ...model, adpMode });
       }
@@ -477,316 +491,469 @@ export function createStructureEditor({
     return `${clean}X`;
   }
 
-  function renderSites() {
-    if (!sitesList || !model) return;
-    tuner.close();
-    const useUiso = adpMode === "U_iso";
-    const adpLabel = useUiso ? "U_iso" : "B_iso";
+  // ---- Master-Detail Sites Tab --------------------------------------------
+
+  function patchSiteRow(idx) {
+    if (!siteTable || !model || !model.sites[idx]) return;
+    const row = siteTable.querySelector(`.est-row[data-site="${idx}"]`);
+    if (!row) return;
+    const site = model.sites[idx];
+    const elCell = row.querySelector(".est-el");
+    if (elCell) {
+      const sup = formatChargeSup(site.charge);
+      elCell.innerHTML = `<i style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span>`;
+    }
+    const labelCell = row.querySelector(".est-label");
+    if (labelCell) labelCell.textContent = site.label;
+    for (const axis of ["x", "y", "z"]) {
+      const cell = row.querySelector(`[data-axis="${axis}"]`);
+      if (cell) cell.textContent = String(site[axis] ?? "0");
+    }
+    const occCell = row.querySelector('[data-col="occ"]');
+    if (occCell) occCell.textContent = String(Number((site.occ ?? 1).toFixed(3)));
+    const flagsCell = row.querySelector(".est-flags");
+    if (flagsCell) {
+      const parts = [];
+      if (site.aniso) parts.push('<b class="est-flag-aniso" title="Anisotropic tensor active">A</b>');
+      if (Number(site.occ) < 0.999) parts.push('<b class="est-flag-occ" title="Partial occupancy">◐</b>');
+      flagsCell.innerHTML = parts.join("");
+    }
+  }
+
+  function selectSite(idx, { focusAxis = null, focusLabel = false } = {}) {
+    if (!model || !model.sites.length) return;
+    selectedSiteIdx = Math.max(0, Math.min(model.sites.length - 1, idx));
+    if (siteTable) {
+      for (const row of siteTable.querySelectorAll(".est-row[data-site]")) {
+        const active = Number(row.dataset.site) === selectedSiteIdx;
+        row.setAttribute("aria-selected", String(active));
+        row.tabIndex = active ? 0 : -1;
+      }
+    }
+    renderInspector();
+    if (focusAxis) {
+      const input = siteInspector?.querySelector(`.esi-field-${focusAxis} input`);
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    } else if (focusLabel) {
+      const input = siteInspector?.querySelector(".esi-label-input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    }
+  }
+
+  function renderSiteTable() {
+    if (!siteTable || !model) return;
+    if (siteCountOut) siteCountOut.textContent = String(model.sites.length);
+    selectedSiteIdx = Math.max(0, Math.min(model.sites.length - 1, selectedSiteIdx));
+    siteTable.setAttribute("aria-rowcount", String(model.sites.length));
+
     const frag = document.createDocumentFragment();
+    const head = document.createElement("div");
+    head.className = "est-row est-head";
+    head.setAttribute("role", "row");
+    head.innerHTML = `
+      <span role="columnheader">El</span>
+      <span role="columnheader">Site</span>
+      <span role="columnheader" class="est-num">x</span>
+      <span role="columnheader" class="est-num">y</span>
+      <span role="columnheader" class="est-num">z</span>
+      <span role="columnheader" class="est-num est-wide">Occ</span>
+      <span role="columnheader" aria-label="Flags"></span>
+    `;
+    frag.append(head);
 
     model.sites.forEach((site, idx) => {
-      const card = document.createElement("div");
-      card.className = "editor-site-card";
+      const row = document.createElement("div");
+      row.className = "est-row";
+      row.setAttribute("role", "row");
+      row.dataset.site = String(idx);
+      const isSelected = idx === selectedSiteIdx;
+      row.setAttribute("aria-selected", String(isSelected));
+      row.tabIndex = isSelected ? 0 : -1;
 
-      const makeInputField = (caption, field, val, { type = "text", placeholder = "", aria = `${caption} for site ${idx + 1}` } = {}) => {
-        const wrap = document.createElement("label");
-        wrap.className = `editor-site-field editor-field-${field}`;
-        const span = document.createElement("span");
-        span.textContent = caption;
-        const input = document.createElement("input");
-        input.type = type;
-        input.value = String(val ?? "");
-        input.placeholder = placeholder;
-        input.setAttribute("aria-label", aria);
-        input.spellcheck = false;
-        input.autocomplete = "off";
-        if (type === "number") {
-          input.step = "any";
-          input.inputMode = "decimal";
-        }
-        const commitField = () => {
-          const raw = input.value.trim();
-          if (field === "label") {
-            const clean = raw.replace(/\s+/g, "_") || nextLabelFor(site.element);
-            if (clean === site.label) return;
-            site.label = clean;
-            input.value = clean;
-          } else if (field === "occ") {
-            const n = Number(raw);
-            if (!Number.isFinite(n) || n <= 0 || n > 1) {
-              setStatus("Occupancy must be between 0 and 1.", true);
-              input.value = String(site.occ);
-              return;
-            }
-            if (n === site.occ) return;
-            site.occ = n;
-          } else if (field === "adp") {
-            const n = Number(raw);
-            const maxVal = useUiso ? 2 : 50;
-            if (!Number.isFinite(n) || n < 0 || n > maxVal) {
-              setStatus(`${adpLabel} must be between 0 and ${maxVal} Å².`, true);
-              const cur = useUiso ? Number((site.bIso / EIGHT_PI_SQ).toFixed(5)) : Number(site.bIso.toFixed(4));
-              input.value = String(cur);
-              return;
-            }
-            const nextB = useUiso ? n * EIGHT_PI_SQ : n;
-            if (Math.abs(nextB - site.bIso) < 1e-7) return;
-            site.bIso = nextB;
-          }
-          commitModel({ keepCamera: true, label: `Edit site ${site.label}` });
-        };
-        input.addEventListener("change", commitField);
-        input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            input.blur();
-          }
-        });
-        wrap.append(span, input);
-        return wrap;
+      const sup = formatChargeSup(site.charge);
+      const flags = [];
+      if (site.aniso) flags.push('<b class="est-flag-aniso" title="Anisotropic tensor active">A</b>');
+      if (Number(site.occ) < 0.999) flags.push('<b class="est-flag-occ" title="Partial occupancy">◐</b>');
+
+      row.innerHTML = `
+        <span class="est-el" data-role="el"><i style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span></span>
+        <span class="est-label">${site.label}</span>
+        <span class="est-num" data-axis="x" title="Click to edit or nudge x">${site.x}</span>
+        <span class="est-num" data-axis="y" title="Click to edit or nudge y">${site.y}</span>
+        <span class="est-num" data-axis="z" title="Click to edit or nudge z">${site.z}</span>
+        <span class="est-num est-wide" data-col="occ">${Number((site.occ ?? 1).toFixed(3))}</span>
+        <span class="est-flags">${flags.join("")}</span>
+      `;
+      frag.append(row);
+    });
+    siteTable.replaceChildren(frag);
+  }
+
+  // Event delegation on the Master Site Table
+  siteTable?.addEventListener("click", (e) => {
+    const row = e.target.closest?.(".est-row[data-site]");
+    if (!row) return;
+    const idx = Number(row.dataset.site);
+    const axisCell = e.target.closest?.("[data-axis]");
+    selectSite(idx, { focusAxis: axisCell?.dataset.axis ?? null });
+  });
+  siteTable?.addEventListener("dblclick", (e) => {
+    const row = e.target.closest?.(".est-row[data-site]");
+    if (!row || !model) return;
+    const idx = Number(row.dataset.site);
+    if (e.target.closest?.('[data-role="el"]')) {
+      selectSite(idx);
+      openElementPickerFor(idx);
+    }
+  });
+  siteTable?.addEventListener("keydown", (e) => {
+    if (!model || !model.sites.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      selectSite(Math.min(model.sites.length - 1, selectedSiteIdx + 1));
+      siteTable.querySelector(`.est-row[data-site="${selectedSiteIdx}"]`)?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      selectSite(Math.max(0, selectedSiteIdx - 1));
+      siteTable.querySelector(`.est-row[data-site="${selectedSiteIdx}"]`)?.focus();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      selectSite(selectedSiteIdx, { focusLabel: true });
+    }
+  });
+
+  function openElementPickerFor(idx) {
+    const site = model?.sites[idx];
+    if (!site) return;
+    ptable.open({
+      element: site.element,
+      charge: site.charge ?? 0,
+      onPick: (nextEl, nextCharge) => {
+        const oldDefaultPrefix = site.label.startsWith(site.element) && /^\d+$/.test(site.label.slice(site.element.length));
+        site.element = nextEl;
+        const allowed = availableChargesFor(nextEl);
+        site.charge = allowed.includes(nextCharge) ? nextCharge : 0;
+        if (oldDefaultPrefix) site.label = nextLabelFor(nextEl);
+        patchSiteRow(idx);
+        renderInspector();
+        commitModel({ keepCamera: true, label: `Set site ${site.label} (${formatTypeSymbol(nextEl, site.charge)})` });
+      },
+    });
+  }
+
+  function renderInspector() {
+    if (!siteInspector || !model || !model.sites.length) return;
+    tuner.close();
+    const idx = Math.max(0, Math.min(model.sites.length - 1, selectedSiteIdx));
+    selectedSiteIdx = idx;
+    const site = model.sites[idx];
+    const useUiso = adpMode === "U_iso";
+
+    siteInspector.setAttribute("aria-label", `Edit site ${site.label}`);
+    siteInspector.replaceChildren();
+
+    // Row 1: Element pill · Label input · Charge select · Duplicate / Delete SVG buttons
+    const head = document.createElement("div");
+    head.className = "esi-head";
+
+    const elBtn = document.createElement("button");
+    elBtn.type = "button";
+    elBtn.className = "editor-el-btn esi-el-pill";
+    elBtn.style.setProperty("--el", elementColor(site.element));
+    elBtn.title = "Open periodic table to choose element & valid charge";
+    elBtn.setAttribute("aria-label", `Pick element for ${site.label}`);
+    const sup = formatChargeSup(site.charge);
+    elBtn.innerHTML = `<i class="editor-el-dot" style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span><span class="esi-caret" aria-hidden="true">▾</span>`;
+    elBtn.addEventListener("click", () => openElementPickerFor(idx));
+
+    const labelInput = document.createElement("input");
+    labelInput.type = "text";
+    labelInput.className = "esi-label-input";
+    labelInput.value = site.label;
+    labelInput.placeholder = "Site";
+    labelInput.spellcheck = false;
+    labelInput.autocomplete = "off";
+    labelInput.setAttribute("aria-label", "Site label");
+    labelInput.addEventListener("change", () => {
+      const clean = labelInput.value.trim().replace(/\s+/g, "_") || nextLabelFor(site.element);
+      if (clean === site.label) return;
+      site.label = clean;
+      labelInput.value = clean;
+      patchSiteRow(idx);
+      commitModel({ keepCamera: true, label: `Rename site ${clean}` });
+    });
+    labelInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); labelInput.blur(); }
+    });
+
+    const chSelect = document.createElement("select");
+    chSelect.className = "esi-charge-select";
+    chSelect.setAttribute("aria-label", `Oxidation charge for ${site.label}`);
+    chSelect.title = "Oxidation state / charge";
+    const allowedCharges = availableChargesFor(site.element);
+    const curCharge = allowedCharges.includes(Math.trunc(Number(site.charge) || 0))
+      ? Math.trunc(Number(site.charge) || 0)
+      : 0;
+    site.charge = curCharge;
+    chSelect.replaceChildren(...allowedCharges.map((q) => new Option(formatChargeLabel(q), String(q))));
+    chSelect.value = String(curCharge);
+    chSelect.disabled = allowedCharges.length <= 1;
+    chSelect.addEventListener("change", () => {
+      const nextQ = Math.trunc(Number(chSelect.value) || 0);
+      if (nextQ === (site.charge ?? 0)) return;
+      site.charge = nextQ;
+      patchSiteRow(idx);
+      const nextSup = formatChargeSup(nextQ);
+      elBtn.innerHTML = `<i class="editor-el-dot" style="background:${elementColor(site.element)}"></i><span>${site.element}${nextSup ? `<sup>${nextSup}</sup>` : ""}</span><span class="esi-caret" aria-hidden="true">▾</span>`;
+      commitModel({ keepCamera: true, label: `Set charge ${formatTypeSymbol(site.element, nextQ)}` });
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "editor-site-actions";
+    const dupBtn = document.createElement("button");
+    dupBtn.type = "button";
+    dupBtn.className = "icon-button esi-ghost-btn";
+    dupBtn.title = "Duplicate site";
+    dupBtn.setAttribute("aria-label", `Duplicate ${site.label}`);
+    dupBtn.innerHTML = DUP_SVG;
+    dupBtn.addEventListener("click", () => {
+      const copy = {
+        ...site,
+        aniso: site.aniso ? { ...site.aniso } : null,
+        label: nextLabelFor(site.element),
+        x: String(Number((((parseFraction(site.x) || 0) + 0.1) % 1).toFixed(4))),
       };
+      model.sites.splice(idx + 1, 0, copy);
+      selectedSiteIdx = idx + 1;
+      renderSiteTable();
+      renderInspector();
+      commitModel({ keepCamera: true, label: `Duplicate site ${site.label}` });
+    });
 
-      // Element picker button (opens Periodic Table)
-      const elWrap = document.createElement("div");
-      elWrap.className = "editor-site-field editor-field-element";
-      const elCaption = document.createElement("span");
-      elCaption.textContent = "El";
-      const elBtn = document.createElement("button");
-      elBtn.type = "button";
-      elBtn.className = "editor-el-btn";
-      elBtn.title = "Open periodic table to pick element & valid charge";
-      elBtn.setAttribute("aria-label", `Pick element for ${site.label} (currently ${formatTypeSymbol(site.element, site.charge)})`);
-      const elDot = document.createElement("i");
-      elDot.className = "editor-el-dot";
-      elDot.style.background = elementColor(site.element);
-      const elText = document.createElement("span");
-      elText.textContent = site.element;
-      elBtn.append(elDot, elText);
-      elBtn.addEventListener("click", () => {
-        ptable.open({
-          element: site.element,
-          charge: site.charge ?? 0,
-          onPick: (nextEl, nextCharge) => {
-            const oldDefaultPrefix = site.label.startsWith(site.element) && /^\d+$/.test(site.label.slice(site.element.length));
-            site.element = nextEl;
-            const allowed = availableChargesFor(nextEl);
-            site.charge = allowed.includes(nextCharge) ? nextCharge : 0;
-            if (oldDefaultPrefix) site.label = nextLabelFor(nextEl);
-            renderSites();
-            commitModel({ keepCamera: true, label: `Set site ${site.label} (${formatTypeSymbol(nextEl, site.charge)})` });
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "icon-button delete-button esi-ghost-btn esi-delete";
+    delBtn.title = "Remove site";
+    delBtn.setAttribute("aria-label", `Remove ${site.label}`);
+    delBtn.disabled = model.sites.length <= 1;
+    delBtn.addEventListener("click", () => {
+      if (model.sites.length <= 1) return;
+      const removed = site.label;
+      model.sites.splice(idx, 1);
+      selectedSiteIdx = Math.min(idx, model.sites.length - 1);
+      renderSiteTable();
+      renderInspector();
+      commitModel({ keepCamera: true, label: `Remove site ${removed}` });
+    });
+    actions.append(dupBtn, delBtn);
+    head.append(elBtn, labelInput, chSelect, actions);
+
+    // Row 2: Fractional coordinates (inline-prefix wells) + dedicated tuner slot right below
+    const coordHeader = document.createElement("div");
+    coordHeader.className = "esi-subhead";
+    coordHeader.innerHTML = `<span>Fractional coords</span><span class="esi-hint">Fractions ok: 1/3, 1/4</span>`;
+
+    const coordsRow = document.createElement("div");
+    coordsRow.className = "esi-coords";
+    const tunerSlot = document.createElement("div");
+    tunerSlot.className = "esi-tuner-slot";
+
+    for (const axis of ["x", "y", "z"]) {
+      const field = document.createElement("label");
+      field.className = `esi-well esi-coord-field esi-field-${axis}`;
+      const prefix = document.createElement("span");
+      prefix.className = "esi-prefix";
+      prefix.textContent = axis;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.value = String(site[axis] ?? "0");
+      input.placeholder = "0";
+      input.spellcheck = false;
+      input.autocomplete = "off";
+      input.setAttribute("aria-label", `${axis} fractional coordinate for ${site.label}`);
+
+      input.addEventListener("focus", () => {
+        tuner.open(tunerSlot, {
+          badge: axis,
+          title: `Move ${site.label} (${axis})`,
+          getValue: () => {
+            const v = parseFraction(site[axis]);
+            return Number.isFinite(v) ? v : 0;
           },
+          setValue: (v) => {
+            site[axis] = String(Number(v.toFixed(4)));
+            input.value = site[axis];
+            patchSiteRow(idx);
+          },
+          step: 0.01,
+          quantum: 0.001,
+          maxRate: 0.35,
+          input,
         });
       });
-      elWrap.append(elCaption, elBtn);
-
-      // Oxidation state / charge select (strictly filtered to available charges for this element)
-      const chWrap = document.createElement("label");
-      chWrap.className = "editor-site-field editor-field-charge";
-      const chSpan = document.createElement("span");
-      chSpan.textContent = "Chg";
-      const chSelect = document.createElement("select");
-      chSelect.setAttribute("aria-label", `Oxidation charge for ${site.label}`);
-      const allowedCharges = availableChargesFor(site.element);
-      const curCharge = allowedCharges.includes(Math.trunc(Number(site.charge) || 0))
-        ? Math.trunc(Number(site.charge) || 0)
-        : 0;
-      site.charge = curCharge;
-      chSelect.replaceChildren(...allowedCharges.map((q) => new Option(formatChargeLabel(q), String(q))));
-      chSelect.value = String(curCharge);
-      chSelect.disabled = allowedCharges.length <= 1;
-      chSelect.addEventListener("change", () => {
-        const nextQ = Math.trunc(Number(chSelect.value) || 0);
-        if (nextQ === (site.charge ?? 0)) return;
-        site.charge = nextQ;
-        commitModel({ keepCamera: true, label: `Set charge ${formatTypeSymbol(site.element, nextQ)}` });
+      input.addEventListener("change", () => {
+        const raw = input.value.trim();
+        const parsed = parseFraction(raw);
+        if (!Number.isFinite(parsed)) {
+          setStatus(`Invalid coordinate "${raw}" (use decimal or fraction like 1/3).`, true);
+          input.value = String(site[axis]);
+          return;
+        }
+        if (raw === String(site[axis])) return;
+        site[axis] = raw;
+        patchSiteRow(idx);
+        commitModel({ keepCamera: true, label: `Move ${site.label} (${axis})` });
       });
-      chWrap.append(chSpan, chSelect);
-
-      // Row 1: Site identity (Site | El | Chg | Duplicate / Delete)
-      const row1 = document.createElement("div");
-      row1.className = "editor-site-row1";
-      row1.append(
-        makeInputField("Site", "label", site.label),
-        elWrap,
-        chWrap,
-      );
-
-      const actions = document.createElement("div");
-      actions.className = "editor-site-actions";
-      const dupBtn = document.createElement("button");
-      dupBtn.type = "button";
-      dupBtn.className = "icon-button";
-      dupBtn.title = "Duplicate site";
-      dupBtn.setAttribute("aria-label", `Duplicate ${site.label}`);
-      dupBtn.textContent = "⧉";
-      dupBtn.addEventListener("click", () => {
-        const copy = {
-          ...site,
-          aniso: site.aniso ? { ...site.aniso } : null,
-          label: nextLabelFor(site.element),
-          x: String(Number((((parseFraction(site.x) || 0) + 0.1) % 1).toFixed(4))),
-        };
-        model.sites.splice(idx + 1, 0, copy);
-        renderSites();
-        commitModel({ keepCamera: true, label: `Duplicate site ${site.label}` });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); input.blur(); }
       });
 
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "icon-button delete-button";
-      delBtn.title = "Remove site";
-      delBtn.setAttribute("aria-label", `Remove ${site.label}`);
-      delBtn.disabled = model.sites.length <= 1;
-      delBtn.addEventListener("click", () => {
-        if (model.sites.length <= 1) return;
-        const removed = site.label;
-        model.sites.splice(idx, 1);
-        renderSites();
-        commitModel({ keepCamera: true, label: `Remove site ${removed}` });
-      });
-      actions.append(dupBtn, delBtn);
-      row1.append(actions);
+      field.append(prefix, input);
+      coordsRow.append(field);
+    }
 
-      // Row 2: Fractional coordinates x / y / z (click any field to open rubberband tuner)
-      const row2 = document.createElement("div");
-      row2.className = "editor-site-row2";
-      for (const axis of ["x", "y", "z"]) {
-        const wrap = document.createElement("label");
-        wrap.className = `editor-site-field editor-coord-field editor-field-${axis}`;
-        const cap = document.createElement("span");
-        cap.textContent = axis;
+    // Row 3: Occupancy · Isotropic thermal parameter · Aniso toggle (synced to B/U unit)
+    const thermalRow = document.createElement("div");
+    thermalRow.className = "esi-thermal";
+
+    const occField = document.createElement("label");
+    occField.className = "esi-well";
+    occField.innerHTML = `<span class="esi-prefix">Occ</span>`;
+    const occInput = document.createElement("input");
+    occInput.type = "number";
+    occInput.step = "any";
+    occInput.inputMode = "decimal";
+    occInput.value = String(site.occ ?? 1);
+    occInput.setAttribute("aria-label", `Occupancy for ${site.label}`);
+    occInput.addEventListener("change", () => {
+      const n = Number(occInput.value);
+      if (!Number.isFinite(n) || n <= 0 || n > 1) {
+        setStatus("Occupancy must be between 0 and 1.", true);
+        occInput.value = String(site.occ);
+        return;
+      }
+      if (n === site.occ) return;
+      site.occ = n;
+      patchSiteRow(idx);
+      commitModel({ keepCamera: true, label: `Edit occupancy (${site.label})` });
+    });
+    occInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); occInput.blur(); }
+    });
+    occField.append(occInput);
+
+    const adpField = document.createElement("label");
+    adpField.className = `esi-well${site.aniso ? " is-overridden" : ""}`;
+    adpField.title = site.aniso ? "Anisotropic tensor is active for this site" : "Isotropic displacement parameter (Å²)";
+    adpField.innerHTML = `<span class="esi-prefix">${useUiso ? "U<sub>iso</sub>" : "B<sub>iso</sub>"}</span>`;
+    const adpInput = document.createElement("input");
+    adpInput.type = "number";
+    adpInput.step = "any";
+    adpInput.inputMode = "decimal";
+    adpInput.value = String(
+      useUiso
+        ? Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5))
+        : Number((site.bIso ?? 0.5).toFixed(4)),
+    );
+    adpInput.setAttribute("aria-label", `${useUiso ? "U_iso" : "B_iso"} for ${site.label}`);
+    adpInput.addEventListener("change", () => {
+      const n = Number(adpInput.value);
+      const maxVal = useUiso ? 2 : 50;
+      if (!Number.isFinite(n) || n < 0 || n > maxVal) {
+        setStatus(`${useUiso ? "U_iso" : "B_iso"} must be between 0 and ${maxVal} Å².`, true);
+        adpInput.value = String(
+          useUiso ? Number((site.bIso / EIGHT_PI_SQ).toFixed(5)) : Number(site.bIso.toFixed(4)),
+        );
+        return;
+      }
+      const nextB = useUiso ? n * EIGHT_PI_SQ : n;
+      if (Math.abs(nextB - site.bIso) < 1e-7) return;
+      site.bIso = nextB;
+      commitModel({ keepCamera: true, label: `Edit thermal parameter (${site.label})` });
+    });
+    adpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); adpInput.blur(); }
+    });
+    adpField.append(adpInput);
+
+    const anisoBtn = document.createElement("button");
+    anisoBtn.type = "button";
+    anisoBtn.className = "secondary editor-aniso-toggle";
+    anisoBtn.setAttribute("aria-pressed", String(Boolean(site.aniso)));
+    anisoBtn.innerHTML = useUiso
+      ? (site.aniso ? "U<sub>ij</sub> ✓" : "U<sub>ij</sub>")
+      : (site.aniso ? "B<sub>ij</sub> ✓" : "B<sub>ij</sub>");
+    anisoBtn.title = "Toggle 6-component anisotropic displacement tensor";
+    anisoBtn.addEventListener("click", () => {
+      if (site.aniso) {
+        site.aniso = null;
+      } else {
+        const uIso = Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5));
+        const diag = uIso > 0 ? uIso : 0.01;
+        site.aniso = { u11: diag, u22: diag, u33: diag, u12: 0, u13: 0, u23: 0 };
+      }
+      patchSiteRow(idx);
+      renderInspector();
+      commitModel({ keepCamera: true, label: `${site.aniso ? "Enable" : "Disable"} anisotropic tensor (${site.label})` });
+    });
+
+    thermalRow.append(occField, adpField, anisoBtn);
+    siteInspector.append(head, coordHeader, coordsRow, tunerSlot, thermalRow);
+
+    // Optional Row 4: Compact 3×2 inline-prefix anisotropic tensor grid (U_ij or B_ij)
+    if (site.aniso) {
+      const anisoGrid = document.createElement("div");
+      anisoGrid.className = "esi-aniso-grid";
+      const sym = useUiso ? "U" : "B";
+      const scale = useUiso ? 1 : EIGHT_PI_SQ;
+      const digits = useUiso ? 5 : 3;
+      for (const [k, sub] of [
+        ["u11", "11"], ["u22", "22"], ["u33", "33"],
+        ["u12", "12"], ["u13", "13"], ["u23", "23"],
+      ]) {
+        const well = document.createElement("label");
+        well.className = `esi-well esi-aniso-well${k === "u11" || k === "u22" || k === "u33" ? " is-diag" : ""}`;
+        well.innerHTML = `<span class="esi-prefix">${sym}<sub>${sub}</sub></span>`;
         const input = document.createElement("input");
-        input.type = "text";
-        input.value = String(site[axis] ?? "0");
-        input.placeholder = "0";
-        input.spellcheck = false;
-        input.autocomplete = "off";
-        input.setAttribute("aria-label", `${axis} fractional coordinate for ${site.label}`);
-
-        const openCoordTuner = () => {
-          tuner.open(card, {
-            title: `${site.label} · ${axis} (rubberband nudge)`,
-            getValue: () => {
-              const v = parseFraction(site[axis]);
-              return Number.isFinite(v) ? v : 0;
-            },
-            setValue: (v) => {
-              site[axis] = String(Number(v.toFixed(4)));
-              input.value = site[axis];
-            },
-            step: 0.01,
-            quantum: 0.001,
-            maxRate: 0.35,
-            input,
-          });
-        };
-        input.addEventListener("focus", openCoordTuner);
+        input.type = "number";
+        input.step = "any";
+        input.inputMode = "decimal";
+        input.value = String(Number(((site.aniso[k] ?? 0) * scale).toFixed(digits)));
+        input.setAttribute("aria-label", `${sym}${sub} for ${site.label}`);
         input.addEventListener("change", () => {
-          const raw = input.value.trim();
-          const parsed = parseFraction(raw);
-          if (!Number.isFinite(parsed)) {
-            setStatus(`Invalid coordinate "${raw}" (use decimal or fraction like 1/3).`, true);
-            input.value = String(site[axis]);
+          const v = Number(input.value);
+          if (!Number.isFinite(v)) {
+            input.value = String(Number(((site.aniso[k] ?? 0) * scale).toFixed(digits)));
             return;
           }
-          if (raw === String(site[axis])) return;
-          site[axis] = raw;
-          commitModel({ keepCamera: true, label: `Move ${site.label} (${axis})` });
+          const uVal = v / scale;
+          if ((k === "u11" || k === "u22" || k === "u33") && uVal <= 0) {
+            setStatus(`Diagonal ${sym}₁₁, ${sym}₂₂, ${sym}₃₃ must be positive.`, true);
+            input.value = String(Number(((site.aniso[k] ?? 0.01) * scale).toFixed(digits)));
+            return;
+          }
+          site.aniso[k] = uVal;
+          commitModel({ keepCamera: true, label: `Edit ${sym}${sub} (${site.label})` });
         });
         input.addEventListener("keydown", (e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            input.blur();
-          }
+          if (e.key === "Enter") { e.preventDefault(); input.blur(); }
         });
-        wrap.append(cap, input);
-        row2.append(wrap);
+        well.append(input);
+        anisoGrid.append(well);
       }
+      siteInspector.append(anisoGrid);
+    }
+  }
 
-      // Row 3: Occupancy, B_iso/U_iso, and Anisotropic U_ij toggle
-      const adpDisplay = useUiso
-        ? Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5))
-        : Number((site.bIso ?? 0.5).toFixed(4));
-      const row3 = document.createElement("div");
-      row3.className = "editor-site-row3";
-      const anisoWrap = document.createElement("div");
-      anisoWrap.className = "editor-site-field editor-field-aniso-btn";
-      const anisoCap = document.createElement("span");
-      anisoCap.textContent = "Aniso";
-      const anisoBtn = document.createElement("button");
-      anisoBtn.type = "button";
-      anisoBtn.className = "secondary editor-aniso-toggle";
-      anisoBtn.setAttribute("aria-pressed", String(Boolean(site.aniso)));
-      anisoBtn.innerHTML = site.aniso ? "U<sub>ij</sub> ✓" : "U<sub>ij</sub>";
-      anisoBtn.title = "Toggle anisotropic displacement tensor (U11, U22, U33, U12, U13, U23)";
-      anisoBtn.addEventListener("click", () => {
-        if (site.aniso) {
-          site.aniso = null;
-        } else {
-          const uIso = Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5));
-          const diag = uIso > 0 ? uIso : 0.01;
-          site.aniso = { u11: diag, u22: diag, u33: diag, u12: 0, u13: 0, u23: 0 };
-        }
-        renderSites();
-        commitModel({ keepCamera: true, label: `${site.aniso ? "Enable" : "Disable"} anisotropic U_ij (${site.label})` });
-      });
-      anisoWrap.append(anisoCap, anisoBtn);
-
-      row3.append(
-        makeInputField("Occ", "occ", site.occ, { type: "number" }),
-        makeInputField(adpLabel, "adp", adpDisplay, { type: "number" }),
-        anisoWrap,
-      );
-
-      card.append(row1, row2, row3);
-
-      // Optional Row 4: Anisotropic U_ij 6-component grid
-      if (site.aniso) {
-        const anisoGrid = document.createElement("div");
-        anisoGrid.className = "editor-aniso-grid";
-        for (const [k, label] of [
-          ["u11", "U₁₁"], ["u22", "U₂₂"], ["u33", "U₃₃"],
-          ["u12", "U₁₂"], ["u13", "U₁₃"], ["u23", "U₂₃"],
-        ]) {
-          const wrap = document.createElement("label");
-          wrap.className = "editor-site-field editor-field-aniso";
-          const cap = document.createElement("span");
-          cap.textContent = label;
-          const input = document.createElement("input");
-          input.type = "number";
-          input.step = "any";
-          input.inputMode = "decimal";
-          input.value = String(Number((site.aniso[k] ?? 0).toFixed(5)));
-          input.setAttribute("aria-label", `${label} for ${site.label}`);
-          input.addEventListener("change", () => {
-            const v = Number(input.value);
-            if (!Number.isFinite(v)) {
-              input.value = String(site.aniso[k] ?? 0);
-              return;
-            }
-            if ((k === "u11" || k === "u22" || k === "u33") && v <= 0) {
-              setStatus("Diagonal U₁₁, U₂₂, U₃₃ must be positive.", true);
-              input.value = String(site.aniso[k] ?? 0.01);
-              return;
-            }
-            site.aniso[k] = v;
-            commitModel({ keepCamera: true, label: `Edit ${label} (${site.label})` });
-          });
-          input.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              input.blur();
-            }
-          });
-          wrap.append(cap, input);
-          anisoGrid.append(wrap);
-        }
-        card.append(anisoGrid);
-      }
-
-      frag.append(card);
-    });
-    sitesList.replaceChildren(frag);
+  function renderSites() {
+    renderSiteTable();
+    renderInspector();
   }
 
   function renderAll() {
@@ -854,20 +1021,19 @@ export function createStructureEditor({
     commitModel({ keepCamera: true, label: "Rename structure" });
   });
   titleInput?.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      titleInput.blur();
-    }
+    if (e.key === "Enter") { e.preventDefault(); titleInput.blur(); }
   });
 
-  // Cell parameters: change commit + rubberband tuner on focus!
+  // Cell parameters: change commit + rubberband tuner on focus
   for (const [key, input] of Object.entries(cellFields)) {
     if (!input) continue;
     const isAngle = key.length > 1;
+    const badgeSym = { a: "a", b: "b", c: "c", alpha: "α", beta: "β", gamma: "γ" }[key] ?? key;
     input.addEventListener("focus", () => {
       if (!model || input.disabled || !cellGrid) return;
       tuner.open(cellGrid.parentElement, {
-        title: `Cell ${key} (${isAngle ? "°" : "Å"})`,
+        badge: badgeSym,
+        title: `Edit cell ${badgeSym} (${isAngle ? "°" : "Å"})`,
         getValue: () => Number(model.cell[key]) || (isAngle ? 90 : 5),
         setValue: (v) => {
           model.cell[key] = v;
@@ -895,10 +1061,7 @@ export function createStructureEditor({
       commitModel({ keepCamera: true, label: `Edit cell ${key}` });
     });
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        input.blur();
-      }
+      if (e.key === "Enter") { e.preventDefault(); input.blur(); }
     });
   }
 
@@ -921,7 +1084,8 @@ export function createStructureEditor({
       }
     }
     const label = nextLabelFor(defaultEl);
-    model.sites.push({
+    const insertAt = Math.min(model.sites.length, selectedSiteIdx + 1);
+    model.sites.splice(insertAt, 0, {
       label,
       element: defaultEl,
       charge: 0,
@@ -932,7 +1096,9 @@ export function createStructureEditor({
       bIso: 0.5,
       aniso: null,
     });
-    renderSites();
+    selectedSiteIdx = insertAt;
+    renderSiteTable();
+    renderInspector();
     commitModel({ keepCamera: true, label: `Add site ${label}` });
   });
 
@@ -948,6 +1114,7 @@ export function createStructureEditor({
       cell: enforceCellConstraints(tpl.model.cell, sg.system),
       sites: tpl.model.sites.map((s) => ({ charge: 0, aniso: null, ...s })),
     };
+    selectedSiteIdx = 0;
     renderAll();
     commitModel({ keepCamera: false, label: `New ${tpl.name}` });
   }
@@ -1007,6 +1174,7 @@ export function createStructureEditor({
     const extracted = extractEditableModel(structure, getRawCif?.() ?? "");
     if (!extracted) return;
     model = extracted;
+    selectedSiteIdx = Math.max(0, Math.min(model.sites.length - 1, selectedSiteIdx));
     if (!force) {
       setStatus(`${structure.atoms?.length ?? 0} atoms in cell`);
     }
