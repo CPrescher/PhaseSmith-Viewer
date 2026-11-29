@@ -661,7 +661,7 @@ canvas {
 .pair-main .delete-button {
   justify-self: end;
 }
-@container (max-width: 268px) {
+@container (max-width: 278px) {
   .pair-main {
     grid-template-columns: minmax(46px, 58px) auto minmax(46px, 58px) 1fr auto;
   }
@@ -691,9 +691,8 @@ canvas {
   visibility: hidden;
 }
 .pair-main select {
-  width: 58px;
-  flex: 0 1 58px;
-  min-width: 48px;
+  width: 100%;
+  min-width: 0;
   font-weight: 600;
 }
 /* Selector text uses the normal foreground (any custom pair color stays
@@ -7091,7 +7090,7 @@ label.ps-well:focus-within,
   margin: 0;
   border: 0 !important;
   border-radius: 0;
-  background: transparent !important;
+  background-color: transparent !important;
   box-shadow: none !important;
   outline: none !important;
   font-size: 12.5px;
@@ -7150,6 +7149,8 @@ label.ps-well:focus-within,
 }
 .tool-line-sub .tool-readout {
   margin-left: auto;
+}
+.tool-line-sub .tool-readout:not(.error):not(.warn) {
   white-space: nowrap;
 }
 .tool-row .ps-well.tool-capfield {
@@ -7179,12 +7180,12 @@ label.ps-well:focus-within,
 #analysis-form {
   container-type: inline-size;
 }
-#analysis-distance-fields {
-  grid-template-columns: minmax(80px, 0.9fr) minmax(80px, 0.9fr) minmax(100px, 1.1fr) minmax(160px, 1.7fr);
+#analysis-distance-fields.analysis-fields {
+  grid-template-columns: minmax(80px, 0.9fr) minmax(80px, 0.9fr) minmax(100px, 1.1fr) minmax(150px, 1.6fr);
   gap: 8px;
 }
-@container (max-width: 560px) {
-  #analysis-distance-fields {
+@container (max-width: 500px) {
+  #analysis-distance-fields.analysis-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -7206,13 +7207,23 @@ label.ps-well:focus-within,
   min-height: 28px;
   font-size: 12.5px;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   label.ps-well,
-  .ps-well {
+  .ps-well,
+  .tool-row .ps-well.tool-capfield,
+  .esi-well {
     min-height: 38px;
   }
   .ps-well > input,
-  .ps-well > select {
+  .ps-well > select,
+  .tool-row .ps-well.tool-capfield > input,
+  .esi-well input {
+    min-height: 36px;
     font-size: 16px;
+  }
+}
+@media (forced-colors: active) {
+  .ps-well:focus-within {
+    outline: 2px solid Highlight;
   }
 }
