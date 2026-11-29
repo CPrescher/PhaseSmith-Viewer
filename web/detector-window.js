@@ -34,6 +34,7 @@ export function createDetectorWindow({
   onPeak = () => {},
   onActive = () => {},
   onMainView = () => {},
+  onInspect3D = () => {},
   getMainRotation = () => identity,
 }) {
   const $ = (id) => document.getElementById("detector-" + id);
@@ -148,19 +149,34 @@ export function createDetectorWindow({
   });
   plotSize.observe($("ewald"));
   plotSize.observe($("image"));
-  function syncMain() {
-    if ($("reveal")) $("reveal").hidden = !$("link").checked;
-    if (!$("link").checked && win.classList.contains("showing-crystal")) revealCrystal(false);
-    if (!isActive() || !model || !$("link").checked) return onMainView(null);
+  function currentMainPose() {
+    if (!model) return null;
     const axes = cameraAxes(sphereCamera.view);
     // Express the Ewald camera in crystal coordinates using the same rotated
     // Cartesian basis that projects the unit cell in the sphere.
     const basis = transpose(model.orientation(rock, azimuth));
-    onMainView({
+    return {
       eye: basis.map((v) => dot3(v, axes.eye)),
       up: basis.map((v) => dot3(v, axes.up)),
       hkl: tracked?.hkl ?? null,
-    });
+    };
+  }
+  if ($("inspect-3d")) {
+    $("inspect-3d").onclick = () => {
+      if (!model || !tracked?.hkl) return;
+      const pose = currentMainPose();
+      $("link").checked = false;
+      if ($("reveal")) $("reveal").hidden = true;
+      if (win.classList.contains("showing-crystal")) revealCrystal(false);
+      onInspect3D(pose);
+    };
+  }
+  function syncMain() {
+    if ($("reveal")) $("reveal").hidden = !$("link").checked;
+    if ($("inspect-3d")) $("inspect-3d").hidden = !(isActive() && model && tracked?.hkl);
+    if (!$("link").checked && win.classList.contains("showing-crystal")) revealCrystal(false);
+    if (!isActive() || !model || !$("link").checked) return onMainView(null);
+    onMainView(currentMainPose());
   }
   function deactivate() {
     active = false;

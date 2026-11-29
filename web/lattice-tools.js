@@ -1354,11 +1354,23 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
     );
   }
 
-  function addPlane(hkl = [1, 0, 0], { family = false } = {}) {
+  function addPlane(hkl = [1, 0, 0], { family = false, dedupe = false } = {}) {
     if (!getStructure()) return null;
     const indices = Array.isArray(hkl) && hkl.length === 3 && hkl.every(Number.isInteger) && hkl.some((v) => v !== 0)
       ? [...hkl]
       : [1, 0, 0];
+    if (dedupe) {
+      const existing = planes.find(
+        (p) => p.hkl[0] === indices[0] && p.hkl[1] === indices[1] && p.hkl[2] === indices[2],
+      );
+      if (existing) {
+        existing.visible = true;
+        if (family) existing.family = true;
+        renderPlaneList();
+        rebuild();
+        return existing;
+      }
+    }
     const plane = {
       id: ++nextId,
       hkl: indices,
