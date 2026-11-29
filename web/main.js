@@ -879,9 +879,11 @@ function initialize() {
       new LineSegmentsGeometry().setPositions(points.flatMap((p) => [p.x, p.y, p.z])),
       new LineMaterial({
         color: scenePalette().cell,
-        linewidth: 1.5,
+        linewidth: 1.8,
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.58,
+        depthWrite: false,
+        resolution: new THREE.Vector2(viewportSize.width, viewportSize.height),
       }),
     );
     cellLines.userData.segmentCount = points.length / 2;
@@ -1257,9 +1259,8 @@ function initialize() {
   });
   $("new-structure")?.addEventListener("click", () => {
     structureEditor.loadTemplate("empty-p1");
-    if ($("tool-window-editor")?.hidden) {
-      $("mode-editor")?.click();
-    }
+    toolWindows.choose("sites", { focus: true });
+    structureEditor.switchTab("cell");
   });
   const powderPanel = createPowderPanel({
     radiation,
@@ -2387,9 +2388,11 @@ function initialize() {
           edgeGeometry,
           new LineMaterial({
             vertexColors: true,
-            linewidth: 1.25,
+            linewidth: 1.6,
             transparent: true,
-            opacity: 0.9,
+            opacity: 0.88,
+            depthWrite: false,
+            resolution: new THREE.Vector2(viewportSize.width, viewportSize.height),
           }),
         );
         outline.visible = $("show-polyhedra").checked;
@@ -2462,13 +2465,20 @@ function initialize() {
         const vals = [s.label, s.element, ...frac3(s.frac), s.occupancy != null ? Number(s.occupancy).toFixed(3) : "—"];
         vals.forEach((text, col) => {
           const cell = document.createElement("td");
-          if (col === 1) {
+          if (col === 0) {
+            cell.dataset.role = "label";
+            cell.title = "Double-click to rename site";
+          } else if (col === 1) {
+            cell.dataset.role = "el";
+            cell.title = "Double-click to pick element";
             const dot = document.createElement("span");
             dot.className = "site-el-dot";
             dot.style.background = colorFor(s.element);
             dot.setAttribute("aria-hidden", "true");
             cell.append(dot, document.createTextNode(text));
           } else if (col >= 2 && col <= 4) {
+            cell.dataset.axis = ["x", "y", "z"][col - 2];
+            cell.title = `Click to edit or nudge ${cell.dataset.axis}`;
             const m = text.match(/^(.*?\.\d*?)(0+)$/);
             if (m && m[1].length > 2) {
               const trail = document.createElement("span");
@@ -2479,12 +2489,28 @@ function initialize() {
               cell.textContent = text;
             }
           } else {
+            cell.dataset.role = "occ";
+            cell.title = "Double-click to edit occupancy";
             cell.textContent = text;
           }
+          if (col === 0) cell.textContent = text;
           row.append(cell);
         });
-        const choose = () => selectSite(highlightedSite === s.label ? null : s.label);
-        row.onclick = choose;
+        const choose = (event) => {
+          const axisCell = event?.target?.closest?.("[data-axis]");
+          selectSite(highlightedSite === s.label && !axisCell ? null : s.label);
+          structureEditor.selectSiteByLabel(s.label, { focusAxis: axisCell?.dataset.axis ?? null });
+        };
+        row.onclick = (e) => choose(e);
+        row.ondblclick = (e) => {
+          if (e.target.closest?.('[data-role="el"]')) {
+            structureEditor.openElementPickerByLabel(s.label);
+          } else if (e.target.closest?.('[data-role="label"]')) {
+            structureEditor.selectSiteByLabel(s.label, { focusLabel: true });
+          } else if (e.target.closest?.('[data-role="occ"]')) {
+            structureEditor.selectSiteByLabel(s.label, { focusOcc: true });
+          }
+        };
         row.onpointerenter = (e) => {
           if (e.pointerType === "mouse") hoverSite(s.label);
         };

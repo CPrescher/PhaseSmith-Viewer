@@ -951,15 +951,71 @@ export function createPowderPanel({
     importVersion = 0;
   let zoomRange = null,
     chartState = null,
-    profilePeakCache = null;
+    profilePeakCache = null,
+    currentXMode = xAxisSelect?.value || "2theta";
+
+  const X_AXIS_UI = {
+    "2theta": { minLabel: "2θ min", maxLabel: "2θ max", unit: "°", min: 0.1, max: 170, digits: 2 },
+    q: { minLabel: "Q min", maxLabel: "Q max", unit: "Å⁻¹", min: 0.01, max: 50, digits: 3 },
+    d: { minLabel: "d min", maxLabel: "d max", unit: "Å", min: 0.05, max: 200, digits: 3 },
+  };
 
   const currentWavelength = () => radiation?.wavelength ?? POWDER_DEFAULTS.wavelength;
-  const settings = () => ({
-    wavelength: currentWavelength(),
-    twoThetaMin: Number(controls.twoThetaMin?.value ?? POWDER_DEFAULTS.twoThetaMin),
-    twoThetaMax: Number(controls.twoThetaMax?.value ?? POWDER_DEFAULTS.twoThetaMax),
-    fwhm: Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm),
-  });
+  function readTwoThetaBounds(mode = currentXMode) {
+    const lam = currentWavelength();
+    const rawMin = Number(controls.twoThetaMin?.value ?? POWDER_DEFAULTS.twoThetaMin);
+    const rawMax = Number(controls.twoThetaMax?.value ?? POWDER_DEFAULTS.twoThetaMax);
+    let a = fromXCoord(rawMin, mode, lam);
+    let b = fromXCoord(rawMax, mode, lam);
+    if (!Number.isFinite(a)) a = POWDER_DEFAULTS.twoThetaMin;
+    if (!Number.isFinite(b)) b = POWDER_DEFAULTS.twoThetaMax;
+    if (a > b) [a, b] = [b, a];
+    a = Math.max(POWDER_LIMITS.twoThetaMin[0], Math.min(POWDER_LIMITS.twoThetaMin[1], a));
+    b = Math.max(POWDER_LIMITS.twoThetaMax[0], Math.min(POWDER_LIMITS.twoThetaMax[1], b));
+    return [a, b];
+  }
+  function applyXAxisMode(nextMode, { convert = true } = {}) {
+    const mode = X_AXES.includes(nextMode) ? nextMode : "2theta";
+    const meta = X_AXIS_UI[mode];
+    const lam = currentWavelength();
+    const [ttMin, ttMax] = convert ? readTwoThetaBounds(currentXMode) : readTwoThetaBounds("2theta");
+    currentXMode = mode;
+    const minWell = controls.twoThetaMin?.closest(".ps-well");
+    const maxWell = controls.twoThetaMax?.closest(".ps-well");
+    if (minWell) {
+      const p = minWell.querySelector(".ps-prefix"), u = minWell.querySelector(".ps-unit");
+      if (p) p.textContent = meta.minLabel;
+      if (u) u.textContent = meta.unit;
+    }
+    if (maxWell) {
+      const p = maxWell.querySelector(".ps-prefix"), u = maxWell.querySelector(".ps-unit");
+      if (p) p.textContent = meta.maxLabel;
+      if (u) u.textContent = meta.unit;
+    }
+    for (const input of [controls.twoThetaMin, controls.twoThetaMax]) {
+      if (!input) continue;
+      input.min = String(meta.min);
+      input.max = String(meta.max);
+    }
+    if (controls.twoThetaMin && controls.twoThetaMax) {
+      let v1 = toXCoord(ttMin, mode, lam);
+      let v2 = toXCoord(ttMax, mode, lam);
+      if (v1 > v2) [v1, v2] = [v2, v1];
+      v1 = Math.max(meta.min, Math.min(meta.max, v1));
+      v2 = Math.max(meta.min, Math.min(meta.max, v2));
+      controls.twoThetaMin.value = String(Number(v1.toFixed(meta.digits)));
+      controls.twoThetaMax.value = String(Number(v2.toFixed(meta.digits)));
+    }
+  }
+  const settings = () => {
+    const [twoThetaMin, twoThetaMax] = readTwoThetaBounds(currentXMode);
+    return {
+      wavelength: currentWavelength(),
+      twoThetaMin,
+      twoThetaMax,
+      fwhm: Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm),
+    };
+  };
 
   function setObserved(trace) {
     observed = trace;
@@ -1489,7 +1545,14 @@ export function createPowderPanel({
 
   if (zoomReset) zoomReset.onclick = interaction.resetZoom;
   if (yScaleSelect) yScaleSelect.onchange = () => { draw(); onChange(); };
-  if (xAxisSelect) xAxisSelect.onchange = () => { zoomRange = null; draw(); onChange(); };
+  if (xAxisSelect) {
+    xAxisSelect.onchange = () => {
+      applyXAxisMode(xAxisSelect.value || "2theta", { convert: true });
+      zoomRange = null;
+      draw();
+      onChange();
+    };
+  }
   if (hklLabels) hklLabels.onchange = () => { draw(); onChange(); };
   if (saveSvg) saveSvg.onclick = () => chartState && exportSvgPlot(chart, "phasesmith-powder.svg", (m) => status && (status.textContent = m));
   if (savePng) savePng.onclick = () => chartState && exportPngPlot(chart, "phasesmith-powder.png", (m) => status && (status.textContent = m));
@@ -1648,7 +1711,10 @@ export function createPowderPanel({
           controls[key].value = String(state[key]);
       }
       if (yScaleSelect) yScaleSelect.value = Y_SCALES.includes(state.yScale) ? state.yScale : "linear";
-      if (xAxisSelect) xAxisSelect.value = X_AXES.includes(state.xAxis) ? state.xAxis : "2theta";
+      const nextXAxis = X_AXES.includes(state.xAxis) ? state.xAxis : "2theta";
+      if (xAxisSelect) xAxisSelect.value = nextXAxis;
+      currentXMode = "2theta";
+      applyXAxisMode(nextXAxis, { convert: false });
       if (hklLabels) hklLabels.checked = state.hklLabels !== false;
       zoomRange = null;
       importVersion++;
