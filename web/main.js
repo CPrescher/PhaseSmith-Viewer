@@ -1362,7 +1362,6 @@ function initialize() {
       latticeTools.addPlane(pose.hkl, { family: true, dedupe: true });
       if (!detectorLink) linkDetectorView(pose);
       linkDetectorView(null, true);
-      xrdWorkspace.close();
       scheduleSave();
     },
     getMainRotation: mainCameraRotation,
