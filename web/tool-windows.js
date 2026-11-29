@@ -74,10 +74,10 @@ export function defaultRect(profile, ws, m = {}) {
 }
 
 /** Keep a floating window entirely inside the workspace. */
-export function clampRect(r, ws, margin = MARGIN) {
+export function clampRect(r, ws, margin = MARGIN, minW = MIN_W) {
   const maxW = Math.max(ws.width - 2 * margin, 1),
     maxH = Math.max(ws.height - 2 * margin, 1);
-  const w = Math.min(Math.max(r.w, Math.min(MIN_W, maxW)), maxW);
+  const w = Math.min(Math.max(r.w, Math.min(minW, maxW)), maxW);
   const h = Math.min(Math.max(r.h, Math.min(HEAD_H, maxH)), maxH);
   return {
     x: clamp(r.x, margin, Math.max(margin, ws.width - w - margin)),
@@ -461,7 +461,7 @@ export function createToolWindows(options) {
     const r = drag.r;
     const minW = Math.min(minWidthFor(drag.tool), drag.bounds.right - drag.bounds.left);
     const next = drag.kind === "move"
-      ? clampRect({ ...r, x: r.x + dx, y: r.y + dy }, floatingWorkspace())
+      ? clampRect({ ...r, x: r.x + dx, y: r.y + dy }, floatingWorkspace(), MARGIN, minWidthFor(drag.tool))
       : resizedRect(r, drag.kind, dx, dy, drag.bounds, minW, MIN_H);
     drag.next = next;
     place(windows.get(drag.tool).el, next);
@@ -479,7 +479,7 @@ export function createToolWindows(options) {
       return;
     }
     const saved = state.rects.main;
-    const anchored = anchorRect(clampRect(next, floatingWorkspace()), ws);
+    const anchored = anchorRect(clampRect(next, floatingWorkspace(), MARGIN, minWidthFor(tool)), ws);
     // Older sessions stored one explicit size for the shared palette.
     const heights = saved?.heights ?? (saved ? Object.fromEntries(TOOL_IDS.map(id => [id, saved.h])) : {});
     anchored.heights = { ...heights };
@@ -501,20 +501,21 @@ export function createToolWindows(options) {
 
   // ---- Layout ----
   function rectFor(tool) {
+    const minW = minWidthFor(tool);
     if (profile !== "float") {
       const saved = dockedRects.get(`${profile}:${tool}`);
       if (!saved) return defaultRect(profile, ws, metrics());
       const bounds = resizeBounds();
-      return clampRect(resolveRect(saved, ws), { width: bounds.right, height: bounds.bottom }, 0);
+      return clampRect(resolveRect(saved, ws), { width: bounds.right, height: bounds.bottom }, 0, minW);
     }
     const saved = state.rects.main;
     const bounds = floatingWorkspace();
-    const r = clampRect(saved ? resolveRect(saved, ws) : defaultRect("float", ws, metrics()), bounds);
+    const r = clampRect(saved ? resolveRect(saved, ws) : defaultRect("float", ws, metrics()), bounds, MARGIN, minW);
     const manual = saved?.heights === undefined ? saved?.h : saved.heights?.[tool];
     const win = windows.get(tool);
     win.el.style.width = `${r.w}px`;
     const h = finite(manual) && manual > 0 ? manual : Math.min(naturalHeight(win), saved ? ws.height - 2 * MARGIN : r.h);
-    return clampRect(saved ? resolveRect({ ...saved, h }, ws) : { ...r, h }, bounds);
+    return clampRect(saved ? resolveRect({ ...saved, h }, ws) : { ...r, h }, bounds, MARGIN, minW);
   }
   function place(el, r) {
     el.style.left = `${r.x}px`;
