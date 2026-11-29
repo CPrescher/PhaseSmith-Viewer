@@ -280,7 +280,7 @@ html[data-desktop-app] .structure { padding-left: 0; border-left: 0; }
 }
 .structure a { color: inherit; text-decoration: none; }
 .structure a:hover { text-decoration: underline; }
-#library-open { flex-shrink: 0; }
+#library-open, #new-structure { flex-shrink: 0; }
 #block-wrap { flex: 0 1 140px; min-width: 0; }
 #block { width: 100%; min-width: 0; }
 #structure-library {
@@ -708,15 +708,16 @@ canvas {
 /* Cutoff field using the unified .ps-well inline-prefix box. */
 .pair-cutoff {
   position: relative;
-  margin-left: auto;
-  flex: 1 0 90px;
+  margin-left: 0;
+  width: 100%;
   min-width: 90px;
-  max-width: 112px;
+  max-width: none;
   padding: 0 6px;
   gap: 4px;
 }
 .pair-cutoff > input[data-field="cutoff"] {
   min-width: 34px;
+  text-align: right;
 }
 .pair-cutoff .micro {
   position: static;
@@ -2596,7 +2597,7 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 2px; }
 /* The current tool is highlighted in the launcher. */
 .rail-button[aria-pressed="true"], .rail-button[aria-expanded="true"] {
   background: var(--accent-soft); color: var(--text);
-  box-shadow: inset 3px 0 0 var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 #app[data-launcher="menu"] .tool-rail {
   display: none;
@@ -2921,11 +2922,11 @@ body:has(.analysis-window[open], #reflection-explorer[open], #xrd-workspace:not(
 /* On short landscape screens the instruction competes with the scene.
    Actual measurement results remain visible after a pick. */
 #app[data-profile="side"] .measurement:not(.active) .measure-details { display: none; }
-#library-open { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-#library-open svg { flex: none; }
+#library-open, #new-structure { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#library-open svg, #new-structure svg { flex: none; }
 @media (max-width: 640px) {
-  #library-open { width: var(--touch); padding: 0; }
-  #library-open span, #open .open-kind { display: none; }
+  #library-open, #new-structure { width: var(--touch); padding: 0; }
+  #library-open span, #new-structure span, #open .open-kind { display: none; }
 }
 
 /* The modes and their info readout share one right-aligned column. The

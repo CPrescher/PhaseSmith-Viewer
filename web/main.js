@@ -1254,6 +1254,12 @@ function initialize() {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     },
   });
+  $("new-structure")?.addEventListener("click", () => {
+    structureEditor.loadTemplate("empty-p1");
+    if ($("tool-window-editor")?.hidden) {
+      $("mode-editor")?.click();
+    }
+  });
   const powderPanel = createPowderPanel({
     radiation,
     getStructure: () => structure,
