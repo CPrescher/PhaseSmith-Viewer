@@ -1383,26 +1383,78 @@ export function createPowderPanel({
       : [];
     const peak = measured.reduce((m, p) => Math.max(m, Math.abs(p[1])), 0);
 
+    const shown = measured.filter(([v]) => v >= viewMin && v <= viewMax);
+    const visible = result.rows
+      .map((row, index) => ({ row, index, value: xOf(row) }))
+      .filter((item) => item.value >= viewMin && item.value <= viewMax);
+
+    const profileSpec = currentProfileSpec();
+    const hasBroadening = typeof profileSpec === "object" || profileSpec > 0;
+    let profile = [];
+    if (hasBroadening) {
+      const key = profileCacheKey(profileSpec);
+      if (!profilePeakCache || profilePeakCache.result !== result || profilePeakCache.key !== key) {
+        profilePeakCache = {
+          result,
+          key,
+          peak: powderProfilePeak(result.rows, result.twoThetaMin, result.twoThetaMax, profileSpec),
+        };
+      }
+      const a = fromXCoord(viewMin, xMode, lambda),
+        b = fromXCoord(viewMax, xMode, lambda);
+      const pad = typeof profileSpec === "object" ? 2.5 : 3 * profileSpec;
+      const from = Math.max(result.twoThetaMin, Math.min(a, b) - pad),
+        to = Math.min(result.twoThetaMax, Math.max(a, b) + pad);
+      if (to > from) {
+        profile = powderProfile(result.rows, from, to, profileSpec, undefined, profilePeakCache.peak)
+          .map(([tt, v]) => [toXCoord(tt, xMode, lambda), v])
+          .filter(([v]) => Number.isFinite(v))
+          .sort((p, q) => p[0] - q[0]);
+      }
+    }
+
+    // Auto-scale Y to the visible X window when zoomed or panned.
+    let yMax = 100;
+    if (zoomRange) {
+      let localMax = 0;
+      for (const { row } of visible) if (row.intensity > localMax) localMax = row.intensity;
+      for (const [u, v] of profile) if (u >= viewMin && u <= viewMax && v > localMax) localMax = v;
+      if (peak) {
+        for (const [, v] of shown) {
+          const scaled = (100 * v) / peak;
+          if (scaled > localMax) localMax = scaled;
+        }
+      }
+      if (localMax > 0) yMax = Math.min(100, Math.max(0.5, localMax * 1.02));
+    }
+
     const headroom = (hklLabels ? hklLabels.checked : true) ? 18 : 0;
     const dataH = Math.max(1, plotH - headroom);
     let y, yMajor, yMinor, yTitle;
     if (yMode === "log") {
-      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / 3) * dataH;
-      yMajor = [0.1, 1, 10, 100];
-      yMinor = [1, 10]
-        .flatMap((scale) => [2, 3, 4, 5, 6, 7, 8, 9].map((n) => (n * scale) / 10))
-        .concat([20, 30, 40, 50, 60, 70, 80, 90]);
+      const logTop = zoomRange ? Math.max(0, Math.min(2, Math.ceil(Math.log10(Math.max(0.2, yMax))))) : 2;
+      const span = logTop + 1; // from 10^-1 (0.1) to 10^logTop
+      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / span) * dataH;
+      yMajor = [0.1, 1, 10, 100].filter((t) => t <= 10 ** logTop + 1e-9);
+      yMinor = [0.1, 1, 10]
+        .filter((dec) => dec < 10 ** logTop)
+        .flatMap((dec) => [2, 3, 4, 5, 6, 7, 8, 9].map((n) => n * dec));
       yTitle = "Relative intensity (log scale)";
     } else if (yMode === "sqrt") {
-      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / 10) * dataH;
-      yMajor = [0, 1, 5, 10, 25, 50, 100];
+      const sqrtMax = Math.sqrt(Math.max(1, yMax));
+      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / sqrtMax) * dataH;
+      const allSqrtTicks = [0, 0.25, 0.5, 1, 2, 5, 10, 25, 50, 100];
+      yMajor = allSqrtTicks.filter((t) => t <= yMax + 1e-9);
+      if (yMajor.length > 6) yMajor = yMajor.filter((t, i) => i === 0 || t >= yMax * 0.04);
       yMinor = [];
       yTitle = "Relative intensity (√ scale)";
     } else {
-      const lowest = peak ? measured.reduce((m, p) => Math.min(m, (100 * p[1]) / peak), 0) : 0;
+      const lowest = peak
+        ? (zoomRange ? shown : measured).reduce((m, p) => Math.min(m, (100 * p[1]) / peak), 0)
+        : 0;
       const yMin = lowest < 0 ? Math.floor(lowest / 10) * 10 : 0;
-      y = (v) => bottom - ((v - yMin) / (100 - yMin)) * dataH;
-      ({ major: yMajor, minor: yMinor } = niceTicks(yMin, 100, 4));
+      y = (v) => bottom - ((v - yMin) / Math.max(yMax - yMin, 1e-9)) * dataH;
+      ({ major: yMajor, minor: yMinor } = niceTicks(yMin, yMax, 4));
       yTitle = "Relative intensity";
     }
 
@@ -1458,40 +1510,13 @@ export function createPowderPanel({
       return el;
     };
 
-    const profileSpec = currentProfileSpec();
-    const hasBroadening = typeof profileSpec === "object" || profileSpec > 0;
-    if (hasBroadening) {
-      const key = profileCacheKey(profileSpec);
-      if (!profilePeakCache || profilePeakCache.result !== result || profilePeakCache.key !== key) {
-        profilePeakCache = {
-          result,
-          key,
-          peak: powderProfilePeak(result.rows, result.twoThetaMin, result.twoThetaMax, profileSpec),
-        };
-      }
-      const a = fromXCoord(viewMin, xMode, lambda),
-        b = fromXCoord(viewMax, xMode, lambda);
-      const pad = typeof profileSpec === "object" ? 2.5 : 3 * profileSpec;
-      const from = Math.max(result.twoThetaMin, Math.min(a, b) - pad),
-        to = Math.min(result.twoThetaMax, Math.max(a, b) + pad);
-      const profile =
-        to > from
-          ? powderProfile(result.rows, from, to, profileSpec, undefined, profilePeakCache.peak)
-              .map(([tt, v]) => [toXCoord(tt, xMode, lambda), v])
-              .filter(([v]) => Number.isFinite(v))
-              .sort((p, q) => p[0] - q[0])
-          : [];
-      if (profile.length) {
-        add(data, "path", {
-          d: profile.map(([u, v], i) => `${i ? "L" : "M"}${x(u).toFixed(2)},${y(v).toFixed(2)}`).join(" "),
-          class: "analysis-profile",
-        });
-      }
+    if (profile.length) {
+      add(data, "path", {
+        d: profile.map(([u, v], i) => `${i ? "L" : "M"}${x(u).toFixed(2)},${y(v).toFixed(2)}`).join(" "),
+        class: "analysis-profile",
+      });
     }
 
-    const visible = result.rows
-      .map((row, index) => ({ row, index, value: xOf(row) }))
-      .filter((item) => item.value >= viewMin && item.value <= viewMax);
     const base = yMode === "log" ? bottom : y(0);
     for (const { row, index, value } of visible) {
       const pos = x(value).toFixed(2);
@@ -1506,7 +1531,6 @@ export function createPowderPanel({
       add(line, "title", {}, description(row));
     }
 
-    const shown = measured.filter(([v]) => v >= viewMin && v <= viewMax);
     if (shown.length) {
       add(data, "path", {
         d: shown.map(([u, v], i) => (i ? "L" : "M") + x(u).toFixed(2) + "," + y(peak ? (100 * v) / peak : 0).toFixed(2)).join(" "),
@@ -1517,8 +1541,9 @@ export function createPowderPanel({
     if (hklLabels ? hklLabels.checked : true) {
       const boxes = [];
       const overlaps = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+      const minLabelIntensity = yMax * 0.02;
       for (const { row, index, value } of [...visible]
-        .filter((item) => item.row.intensity >= 2)
+        .filter((item) => item.row.intensity >= minLabelIntensity)
         .sort((a, b) => b.row.intensity - a.row.intensity)
         .slice(0, 32)) {
         if (boxes.length >= 16) break;
