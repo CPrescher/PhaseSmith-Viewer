@@ -790,12 +790,12 @@
                     <output id="editor-volume" class="editor-volume"></output>
                   </div>
                   <div class="editor-cell-grid">
-                    <label><span>a (Å)</span><input id="editor-a" type="number" step="any" inputmode="decimal" min="0.2" max="500" /></label>
-                    <label><span>b (Å)</span><input id="editor-b" type="number" step="any" inputmode="decimal" min="0.2" max="500" /></label>
-                    <label><span>c (Å)</span><input id="editor-c" type="number" step="any" inputmode="decimal" min="0.2" max="500" /></label>
-                    <label><span>α (°)</span><input id="editor-alpha" type="number" step="any" inputmode="decimal" min="10" max="170" /></label>
-                    <label><span>β (°)</span><input id="editor-beta" type="number" step="any" inputmode="decimal" min="10" max="170" /></label>
-                    <label><span>γ (°)</span><input id="editor-gamma" type="number" step="any" inputmode="decimal" min="10" max="170" /></label>
+                    <label class="ps-well"><span class="ps-prefix">a</span><input id="editor-a" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">b</span><input id="editor-b" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">c</span><input id="editor-c" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">α</span><input id="editor-alpha" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
+                    <label class="ps-well"><span class="ps-prefix">β</span><input id="editor-beta" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
+                    <label class="ps-well"><span class="ps-prefix">γ</span><input id="editor-gamma" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
                   </div>
                   <p class="note">Locked parameters follow the chosen crystal system automatically.</p>
                 </div>
@@ -1072,9 +1072,9 @@
                   <form id="powder-form">
                     <details id="powder-settings" class="tool-options" open><summary>Powder settings · 2θ range and peak width</summary>
                       <div class="analysis-fields powder-fields">
-                        <label>From 2θ (°)<input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="5" required /></label>
-                        <label>To 2θ (°)<input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="90" required /></label>
-                        <label>Peak FWHM (° 2θ; 0 = sticks)<input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /></label>
+                        <label class="ps-well" title="Minimum 2θ angle in degrees"><span class="ps-prefix">2θ min</span><input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="5" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Maximum 2θ angle in degrees"><span class="ps-prefix">2θ max</span><input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="90" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Peak FWHM in ° 2θ (enter 0 for sticks)"><span class="ps-prefix">FWHM</span><input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /><span class="ps-unit">°</span></label>
                       </div>
                     </details>
                   </form>
@@ -1189,10 +1189,10 @@
           <input id="analysis-mode" type="hidden" value="distances" />
           <details id="analysis-settings" class="tool-options" open><summary>Plot settings · range and appearance</summary>
           <div id="analysis-distance-fields" class="analysis-fields">
-            <label>From (Å)<input id="analysis-rMin" type="number" inputmode="decimal" min="0" max="30" step="any" value="0" required /></label>
-            <label>To (Å)<input id="analysis-rMax" type="number" inputmode="decimal" min="0.1" max="30" step="any" value="6" required /></label>
-            <label>Group within (Å)<input id="analysis-tolerance" type="number" inputmode="decimal" min="0.00001" max="0.1" step="any" value="0.001" required /></label>
-            <label class="analysis-pair-field">Atom pairs<select id="analysis-pair"><option value="all">All atom pairs</option></select></label>
+            <label class="ps-well" title="Minimum distance in Å"><span class="ps-prefix">Min</span><input id="analysis-rMin" type="number" inputmode="decimal" min="0" max="30" step="any" value="0" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well" title="Maximum distance in Å"><span class="ps-prefix">Max</span><input id="analysis-rMax" type="number" inputmode="decimal" min="0.1" max="30" step="any" value="6" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well" title="Group distances within tolerance (Å)"><span class="ps-prefix">Tol</span><input id="analysis-tolerance" type="number" inputmode="decimal" min="0.00001" max="0.1" step="any" value="0.001" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well analysis-pair-field"><span class="ps-prefix">Pairs</span><select id="analysis-pair"><option value="all">All</option></select></label>
           </div>
           <div id="analysis-powder-fields" class="analysis-fields" hidden>
             <label>Wavelength (Å)<input id="analysis-wavelength" type="number" inputmode="decimal" min="0.1" max="3" step="any" value="1.5406" required /></label>
@@ -1255,19 +1255,19 @@
         <p class="hint">Geometry updates immediately. Use Apply orientation after editing a mounting matrix.</p>
         <p id="detector-radiation-note" class="hint detector-radiation-note">λ = 1.5406 Å · set in the XRD bar</p>
         <div id="detector-geometry-fields">
-          <label>Distance (mm)<input id="detector-distance" type="number" inputmode="decimal" min="0.001" step="any" value="100" required></label>
-          <label>Detector shape<select id="detector-outline"><option value="circle">Circular</option><option value="rectangle">Rectangular</option><option value="calibrated" hidden disabled>Calibrated panel</option></select></label>
-          <label id="detector-circle-field">Diameter (mm)<input id="detector-diameter" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-width-field" hidden>Width (mm)<input id="detector-width" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-height-field" hidden>Height (mm)<input id="detector-height" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-panel-field" hidden>Panel size (mm)<output id="detector-panel-size"></output></label>
+          <label class="ps-well" title="Sample-to-detector distance (mm)"><span class="ps-prefix">Dist</span><input id="detector-distance" type="number" inputmode="decimal" min="0.001" step="any" value="100" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well"><span class="ps-prefix">Shape</span><select id="detector-outline"><option value="circle">Circular</option><option value="rectangle">Rectangular</option><option value="calibrated" hidden disabled>Calibrated panel</option></select></label>
+          <label class="ps-well" id="detector-circle-field" title="Detector diameter (mm)"><span class="ps-prefix">Diam</span><input id="detector-diameter" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-width-field" hidden title="Detector width (mm)"><span class="ps-prefix">Width</span><input id="detector-width" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-height-field" hidden title="Detector height (mm)"><span class="ps-prefix">Height</span><input id="detector-height" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-panel-field" hidden><span class="ps-prefix">Panel</span><output id="detector-panel-size"></output><span class="ps-unit">mm</span></label>
         </div>
         <p id="detector-geometry-error" role="status"></p>
         <details id="detector-wedge"><summary>Rotation-wedge coverage</summary>
           <div class="detector-actions">
-            <label>From ω (°) <input id="detector-from" type="number" inputmode="decimal" min="-180" max="180" step="any" value="-11"></label>
-            <label>To ω (°) <input id="detector-to" type="number" inputmode="decimal" min="-180" max="180" step="any" value="11"></label>
-            <label>DAC half-opening (°) <input id="detector-cone" type="number" inputmode="decimal" min="0" max="90" step="any" placeholder="No DAC"></label>
+            <label class="ps-well" title="Start rotation angle ω (°)"><span class="ps-prefix">ω min</span><input id="detector-from" type="number" inputmode="decimal" min="-180" max="180" step="any" value="-11"><span class="ps-unit">°</span></label>
+            <label class="ps-well" title="End rotation angle ω (°)"><span class="ps-prefix">ω max</span><input id="detector-to" type="number" inputmode="decimal" min="-180" max="180" step="any" value="11"><span class="ps-unit">°</span></label>
+            <label class="ps-well" title="DAC half-opening angle (°)"><span class="ps-prefix">DAC</span><input id="detector-cone" type="number" inputmode="decimal" min="0" max="90" step="any" placeholder="Off"><span class="ps-unit">°</span></label>
           </div>
           <p class="hint">Symmetric cones about the incident beam at ω = 0°, rotating with the spindle.</p>
           <p id="detector-coverage" role="status"></p>

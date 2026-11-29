@@ -1012,10 +1012,10 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
       remember();
     };
   };
-  // A field with an always-visible caption inside its box.
+  // A field with an inline prefix inside the unified .ps-well box.
   const captioned = (input, caption) => {
-    const wrap = make("label", { className: "tool-capfield" });
-    const text = make("span", { className: "micro", textContent: caption });
+    const wrap = make("label", { className: "ps-well tool-capfield" });
+    const text = make("span", { className: "ps-prefix micro", textContent: caption });
     text.setAttribute("aria-hidden", "true");
     wrap.append(text, input);
     return wrap;
@@ -1107,7 +1107,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
             rebuild();
           }),
           captioned(hkl, "(hkl)"),
-          captioned(m, "offset m"),
+          captioned(m, "m"),
           remove,
         );
         const family = chip(
@@ -1228,13 +1228,13 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
             rebuild();
           }),
           captioned(uvw, "[uvw]"),
-          captioned(length, "length ×"),
+          captioned(length, "len ×"),
           remove,
         );
         const readout = make("span", { className: "tool-readout" });
         readout.dataset.readout = "arrow";
         const bottom = make("div", { className: "tool-line" });
-        bottom.append(captioned(origin, "origin x y z"), readout);
+        bottom.append(captioned(origin, "orig"), readout);
         row.append(
           top,
           numericKeys(uvw, "[uvw]", true, { fractionalIndices: true }),

@@ -1531,21 +1531,15 @@ button.element[aria-pressed="false"] .dot {
 .tool-field.length {
   width: 52px;
 }
-/* Fields with an always-visible caption inside their box. */
+/* Fields with an inline prefix inside the unified .ps-well box. */
 .tool-capfield {
   position: relative;
-  display: block;
 }
 .tool-capfield .tool-field {
-  padding-top: 11px;
+  padding-top: 0;
 }
 .tool-capfield .micro {
-  position: absolute;
-  top: 3px;
-  left: 6px;
-  font-size: 10px;
-  letter-spacing: 0.2px;
-  color: var(--muted);
+  position: static;
   pointer-events: none;
   white-space: nowrap;
 }
@@ -6345,38 +6339,13 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 .editor-cell-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 6px;
+  gap: 6px;
 }
-.editor-cell-grid label {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-.editor-cell-grid input {
-  width: 100%;
-  min-height: 30px;
-  padding: 3px 8px;
-  font-size: 12.5px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: var(--numeric-features);
-}
-.editor-cell-grid input::-webkit-inner-spin-button,
-.editor-cell-grid input::-webkit-outer-spin-button,
-.editor-site-card input[type="number"]::-webkit-inner-spin-button,
-.editor-site-card input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-.editor-cell-grid input,
-.editor-site-card input[type="number"] {
-  -moz-appearance: textfield;
-  appearance: textfield;
+.editor-cell-grid label.is-locked {
+  opacity: 0.58;
+  cursor: not-allowed;
 }
 .editor-cell-grid label.is-locked input {
-  opacity: 0.58;
   cursor: not-allowed;
 }
 .editor-sites-pane {
@@ -7028,4 +6997,159 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 }
 .editor-status.is-error {
   color: var(--danger);
+}
+
+/* ============================================================================
+   Canonical Unified Input Well (.ps-well)
+   Shared across Structure Editor (Cell & Sites), Planes, Directions,
+   Powder XRD, Interatomic Distances, and Detector settings.
+   ============================================================================ */
+label.ps-well,
+.ps-well {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--well-edge);
+  background: var(--well-bg);
+  color: var(--text);
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+label.ps-well:focus-within,
+.ps-well:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.ps-well:has(input:invalid) {
+  border-color: var(--danger);
+}
+.ps-well[hidden] {
+  display: none !important;
+}
+.ps-prefix {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  user-select: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+.ps-unit {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  opacity: 0.78;
+  user-select: none;
+  white-space: nowrap;
+  line-height: 1;
+}
+.ps-well > input,
+.ps-well > select,
+.ps-well > output {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 2px 0;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: var(--numeric-features);
+  color: var(--text);
+}
+.ps-well > input[type="number"],
+.ps-well > input.tool-field {
+  text-align: right;
+}
+.ps-well > select {
+  text-align: left;
+  padding: 2px 16px 2px 0 !important;
+  background-position: right 0 center !important;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.ps-well > output {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  text-align: right;
+}
+.ps-well > input[type="number"]::-webkit-inner-spin-button,
+.ps-well > input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.ps-well > input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+/* Compact inline wells inside Planes / Directions rows */
+.tool-row .ps-well.tool-capfield {
+  min-height: 28px;
+  padding: 0 6px;
+  gap: 4px;
+}
+.tool-row .ps-well.tool-capfield > input {
+  min-height: 26px;
+  font-size: 12px;
+}
+.tool-row .ps-well.tool-capfield > input.hkl,
+.tool-row .ps-well.tool-capfield > input.uvw {
+  width: 38px;
+}
+.tool-row .ps-well.tool-capfield > input.offset,
+.tool-row .ps-well.tool-capfield > input.length {
+  width: 26px;
+}
+.tool-row .ps-well.tool-capfield > input.origin {
+  width: 50px;
+}
+/* Responsive Distances grid so 4 inline wells never clip in narrow windows */
+#analysis-form {
+  container-type: inline-size;
+}
+#analysis-distance-fields {
+  grid-template-columns: minmax(80px, 0.9fr) minmax(80px, 0.9fr) minmax(100px, 1.1fr) minmax(160px, 1.7fr);
+  gap: 8px;
+}
+@container (max-width: 560px) {
+  #analysis-distance-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Align Sites .esi-well with .ps-well height & focus ring */
+.esi-well {
+  min-height: 30px;
+  padding: 0 7px;
+  gap: 5px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.esi-well:focus-within {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.esi-well input {
+  min-height: 28px;
+  font-size: 12.5px;
+}
+@media (pointer: coarse) {
+  label.ps-well,
+  .ps-well {
+    min-height: 38px;
+  }
+  .ps-well > input,
+  .ps-well > select {
+    font-size: 16px;
+  }
 }

@@ -906,6 +906,10 @@ export function createStructureEditor({
       if (e.key === "Enter") { e.preventDefault(); adpInput.blur(); }
     });
     adpField.append(adpInput);
+    const adpUnit = document.createElement("span");
+    adpUnit.className = "ps-unit";
+    adpUnit.textContent = "Å²";
+    adpField.append(adpUnit);
 
     const anisoBtn = document.createElement("button");
     anisoBtn.type = "button";

@@ -877,7 +877,7 @@ export function createAnalysisWindow({
         const nextValues = ["all", ...colors.keys()];
         const curValues = [...controls.pair.options].map((o) => o.value);
         if (nextValues.length !== curValues.length || nextValues.some((v, i) => v !== curValues[i])) {
-          controls.pair.replaceChildren(new Option("All atom pairs", "all"));
+          controls.pair.replaceChildren(new Option("All", "all"));
           [...colors.keys()].forEach((name) => controls.pair.add(new Option(name, name)));
         }
         controls.pair.value = nextValues.includes(prevPair) ? prevPair : "all";
