@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+## [v1.3.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.3.0) · 2026-11-29
+
+### Added
+
+- **Unified Structure pane & live Structure Editor**: merged **Sites** and **Edit** into a single **Structure** tool (`Sites`, `Cell & Sym`, and `CIF` tabs) plus a **New** structure button in the header. Edit unit-cell parameters with automatic crystal-system locking across all 230 space groups (with overbar notation), add/duplicate/remove asymmetric sites, pick elements and chemically valid oxidation states from an interactive Periodic Table, adjust isotropic ($B_{\text{iso}}$ / $U_{\text{iso}}$) or anisotropic ($B_{ij}$ / $U_{ij}$) thermal parameters, nudge coordinates with a hold-and-drag rubberband velocity tuner, and edit or export raw CIF — all integrated with main Undo/Redo.
+- **Detector `Inspect in 3D`**: pins the active `(hkl)` plane family into **Planes** and aligns the main 3D crystal to the Bragg orientation while keeping the XRD workspace open for free 3D orbiting.
+- **Powder X-axis range conversion**: switching X axis between `2θ (°)`, `Q (Å⁻¹)`, and `d (Å)` converts the active min/max range fields and units automatically.
+
+### Changed
+
+- **Unified `.ps-well` input controls**: standardized parameter inputs across Structure, Bonds & Polyhedra, Planes, Directions, Powder, Reflection, Detector, Distances, and Export, with structured 2-row card headers and a cleaner 1 px active highlight on the tool rail.
+- **Zero-flicker live recalculation**: Interatomic Distances and Powder XRD preserve plots, tables, and filters during live structure edits, paced by an adaptive round-trip rate limiter.
+- **Sharper 3D lines**: improved unit-cell and polyhedron edge widths, resolution initialization, and depth-write behavior for cleaner rendering alongside transparent polyhedra.
+- Removed the redundant **Save exercise** and **Link main view** controls in favor of **⋯ → Save project** and **Inspect in 3D**.
+
+## [v1.2.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.2.0) · 2026-11-28
+
+- Solid Matte Precision Studio visual refresh with combined floating **XRD** workspace (**Powder**, **Reflection**, and **Detector** tabs with shared radiation bar and active `(hkl)` chip).
 - Open `?example=halite-222` to explore a halite unit cell with five parallel (222) planes already visible.
 
 ## [v1.0.2](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.0.2) · 2026-11-22

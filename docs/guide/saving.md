@@ -12,7 +12,7 @@ Open the **⋯** menu beside **Open file** in the upper-right header.
 
 Choose **⋯ → Save project** to download a `.psv` file. It embeds the complete original CIF (including all data blocks) and the current viewer settings: extent, pairs, styles, atom visibility, planes, directions, symmetry, labels, camera, measurement picks, tool windows, export preferences, and light/dark theme. Reopen it with **Open file** in the header or **⋯ → Open project**. The file works in a fresh browser or on another computer without the original CIF. Saving downloads a new file; it does not overwrite an earlier download automatically. Undo/redo history starts fresh when a project is opened.
 
-In **Reflection** or **Detector**, choose **Save exercise** to save a project at the current step. On reopening, the reflection exercise restores its indices, wavelength, phase-sum step, selection, and view. The detector restores its geometry (including an imported PONI), orientation, scan angle, and selected reflection. A measured powder trace is embedded with the project.
+When **Reflection** or **Detector** is open, **⋯ → Save project** also saves the diffraction state. On reopening, **Reflection** restores its indices, wavelength, phase-sum step, selection, and view; **Detector** restores its geometry (including an imported PONI), orientation, scan angle, and selected reflection; and any measured powder trace is embedded with the project.
 
 The format is readable JSON with a format identifier and version, independent of the local browser session format. Unsupported versions and unreadable structures report an error and keep the current scene. Project contents stay local; nothing is uploaded.
 

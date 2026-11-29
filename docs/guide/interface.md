@@ -16,7 +16,7 @@ The right-hand rail is vertically centered where it fits, shifting upward only t
 
 | Group | Location | What to do there |
 | --- | --- | --- |
-| **1 · Files** | Upper-right header, above the crystal | Open the Library or use Open file to load a structure and the adjacent three-dot menu to save/open a project. |
+| **1 · Files** | Upper-right header, above the crystal | Open the Library, start a **New** structure, use **Open file** to load a CIF or project, or open the adjacent three-dot menu to save/open a `.psv` project. |
 | **2 · View** | Upper left inside the crystal | Look along a, b, c or [uvw]; open Turn for exact rotations. |
 | **3 · Measurements** | Upper right inside the crystal, below the header | Choose Info, Distance, or Angle, then select atoms. |
 | **4 · Tools** | Vertical rail at the right edge | Grouped structure, analysis, appearance/output and Help tools. |
@@ -45,13 +45,11 @@ Tap **Tools** to reveal the labeled menu shown below, then choose the tool. Its 
 | Tool label | Opens | Guide |
 | --- | --- | --- |
 | **Bonds & polyhedra** | Bonds, coordination cutoffs and polyhedra | [Bonds and polyhedra](./coordination.md) |
-| **Sites** | CIF sites, labels, coordination numbers and volumes | [Measurements and sites](./measurements.md#site-labels-and-polyhedron-volumes) |
+| **Structure** | Asymmetric sites, live structure editor (cell, 230 space groups, sites, CIF), labels, coordination shells and polyhedron volumes | [Files, library, and editing](./structures.md#create-or-edit-a-structure) · [Measurements and sites](./measurements.md#site-labels-and-polyhedron-volumes) |
 | **Planes**, **Directions**, **Symmetry** | Planes, arrows and symmetry overlays | [Planes and directions](./lattice.md) |
 | **Extent** | Displayed fractional-coordinate range | [Plotting extent](./navigation.md#plotting-extent) |
 | **Distances** | Periodic interatomic distance distribution | [Pair distances](./plots.md#pair-distances) |
-| **Powder** | Calculated powder diffraction and measured traces | [Powder diffraction](./plots.md#powder-diffraction-x-ray) |
-| **Reflection** | Atomic layers, phases, and the structure factor for one reflection | [Explore a single reflection](./plots.md#explore-a-single-reflection) |
-| **Detector** | Ewald sphere, specimen rotation, and predicted detector spots | [Diffraction detector](./plots.md#diffraction-detector) |
+| **XRD** | Combined diffraction workspace with **Powder**, **Reflection**, and **Detector** tabs | [Diffraction plots](./plots.md#powder-diffraction-x-ray) |
 | **Style** | Colors, sphere sizes and individual overrides | [Appearance](./navigation.md#appearance) |
 | **Export** | PNG images and turntable movies | [Saving and exporting](./saving.md) |
 

@@ -1,8 +1,16 @@
-# Files and structure library
+# Files, structure library, and editing
 
-Use **Library** or the **Open file** button in the upper-right header, above the crystal view. Choose **Open file** for either a CIF or a saved **.psv** project. You can also reopen a project from **⋯ → Open project**.
+Use **Library**, **New**, or **Open file** in the upper-right header, above the crystal view. Choose **Open file** for either a CIF or a saved **.psv** project. You can also reopen a project from **⋯ → Open project**.
 
 <ViewerFigure name="file-controls" alt="Library, Open file and project menu controls in the header." />
+
+## Create or edit a structure
+
+Choose **New** in the header to start from a fresh P1 cell, or open **Structure** from the tool rail to inspect and edit the currently loaded crystal:
+
+- **Sites tab**: Displays the asymmetric sites table alongside the pinned **Active-Site Inspector**. Select any row to highlight all symmetry-equivalent copies in 3D, view its coordination shell and polyhedron volumes below, and edit its element and valid oxidation state (via the interactive Periodic Table), site label, fractional coordinates (accepting fractions such as `1/3` or `1/4`, plus a hold-and-drag rubberband velocity tuner), occupancy, and isotropic ($B_{\text{iso}}$ / $U_{\text{iso}}$) or anisotropic ($B_{ij}$ / $U_{ij}$) thermal parameters. Changes stream live to the 3D view, Interatomic Distances, and Powder XRD, and integrate with main **Undo / Redo**.
+- **Cell & Sym tab**: Rename the structure, load starter templates, choose any of the 230 International Tables space groups (with automatic crystal-system parameter locking), edit unit-cell lengths and angles, or **Export CIF**.
+- **CIF tab**: Inspect, edit, apply, or copy the generated CIF text directly.
 
 ## Open a structure
 

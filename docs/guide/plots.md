@@ -50,7 +50,7 @@ The viewer calculates reciprocal-lattice positions and occupancy-weighted struct
 
 The table and CSV give **integrated line intensities**, scaled so the strongest line is 100. The Gaussian display is separately scaled so its highest profile value is 100. Consequently, profile heights and table intensities are not interchangeable when peaks overlap.
 
-The table shows a representative Miller index for each line. The CSV retains the enumerated indices with opposite-sign Friedel mates implied. Select a line or row to see its d spacing, 2θ, relative intensity, and multiplicity.
+The table shows a representative Miller index for each line. The CSV retains the enumerated indices with opposite-sign Friedel mates implied. Select a line or row to see its d spacing, 2θ, relative intensity, and multiplicity. Switching **X axis** between **2θ (°)**, **Q (Å⁻¹)**, and **d (Å)** converts the active min/max range fields automatically. While editing a structure in the **Structure** pane, both Powder XRD and Interatomic Distances update live without flicker.
 
 ### Compare a measured trace
 
@@ -68,7 +68,7 @@ See [Scientific conventions](./science.md#diffraction) for the structure-factor 
 
 ## Explore a single reflection
 
-Open **Reflection** and enter the Miller indices and wavelength to inspect how the atomic layers contribute to the reflection. Like the plot windows and Detector, it is a movable window: its title bar moves it, and its launcher, ×, or Escape closes it without changing the main view. On compact screens, use **Crystal**, **Phase sum**, and **Ray paths** to choose the explanation, and expand **Wavelength / detector** for the wavelength, detector link, or exercise export. Choose **Show on detector** to follow that same reflection to its predicted spot. The **(hkl)** field here and in Detector accepts compact entries such as `200` for `2 0 0`. Use spaces for multi-digit indices.
+Open **Reflection** and enter the Miller indices and wavelength to inspect how the atomic layers contribute to the reflection. Like the plot windows and Detector, it lives inside the movable **XRD** workspace: its title bar moves it, and its launcher, ×, or Escape closes it without changing the main view. On compact screens, use **Crystal**, **Phase sum**, and **Ray paths** to choose the explanation, and expand **Actions** for **Show on detector**. Choose **Show on detector** to follow that same reflection to its predicted spot. The **(hkl)** field here and in Detector accepts compact entries such as `200` for `2 0 0`. Use spaces for multi-digit indices.
 
 <ViewerFigure name="reflection" alt="Reflection explorer showing the selected Miller indices, crystal layers and contributions to the structure factor." />
 
@@ -78,7 +78,7 @@ Open **Reflection** and enter the Miller indices and wavelength to inspect how t
 
 The Ewald sphere shows the reciprocal lattice, the incident beam and the diffracted beam.
 
-In **Detector**, enter **2 0 0** for periclase and press **Enter** to rotate to the reflection. Step through other crossings with **Previous reflection** and **Next reflection**. Choose **Link main view** to turn the specimen from the crystal view. **Show crystal** reduces the detector to a control dock; **Show detector** restores the diagrams. On phones, switch between **Ewald sphere** and **Detector spots**. In landscape, the controls and diagrams scroll independently. With Powder open, selecting a detector reflection synchronizes the wavelength and extends the plot range if needed to include its powder line.
+In **Detector**, enter **2 0 0** for periclase and press **Enter** to rotate to the reflection. Step through other crossings with **Previous reflection** and **Next reflection**. Choose **Inspect in 3D** to pin the reflecting `(hkl)` plane family into **Planes** and align the main crystal to the Bragg orientation while keeping the XRD workspace open so you can orbit and inspect the plane freely. On phones, switch between **Ewald sphere** and **Detector spots**. In landscape, the controls and diagrams scroll independently. With Powder open, selecting a detector reflection synchronizes the wavelength and extends the plot range if needed to include its powder line.
 
 Geometry edits apply immediately; mounting matrices use **Apply orientation**. Open **Options**, a movable window beside the detector on a wide screen, to change the wavelength, detector distance, or detector shape, import a PONI calibration, or set the specimen orientation and rotation axis.
 
