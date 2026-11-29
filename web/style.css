@@ -645,6 +645,10 @@ canvas {
   align-items: center;
   gap: 5px;
 }
+.pair-main {
+  flex-wrap: wrap;
+  gap: 4px 5px;
+}
 /* The Bonds/Polyhedra/Opacity row and the cutoff tuner share one grid
    cell: opening the tuner covers the row instead of pushing it down. */
 .pair-slot {
@@ -678,8 +682,14 @@ canvas {
 .pair-cutoff {
   position: relative;
   margin-left: auto;
-  flex: 0 1 94px;
-  min-width: 78px;
+  flex: 1 0 90px;
+  min-width: 90px;
+  max-width: 112px;
+  padding: 0 6px;
+  gap: 4px;
+}
+.pair-cutoff > input[data-field="cutoff"] {
+  min-width: 34px;
 }
 .pair-cutoff .micro {
   position: static;
@@ -7063,6 +7073,7 @@ label.ps-well:focus-within,
 }
 .ps-well > input[type="number"],
 .ps-well > input.tool-field {
+  min-width: 28px;
   text-align: right;
 }
 .ps-well > select {
