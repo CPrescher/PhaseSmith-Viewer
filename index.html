@@ -79,6 +79,7 @@
           <span aria-hidden="true">☀</span>
         </button>
         <button id="library-open" class="view-button" aria-label="Structure library" title="Structure library" aria-haspopup="dialog" aria-controls="structure-library"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M12 7c-3-3-6-3-9-2v14c3-1 6-1 9 2 3-3 6-3 9-2V5c-3-1-6-1-9 2Z"/><path d="M12 7v14"/></svg><span>Library</span></button>
+        <button id="new-structure" type="button" class="view-button" aria-label="New structure" title="Create a new crystal structure from scratch"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M12 11v6M9 14h6"/></svg><span>New</span></button>
 
         <button id="open" class="primary" aria-label="Open structure or project file" title="Open a CIF structure or a saved .psv project">Open<span class="open-kind"> file</span></button>
         <button id="file-menu-button" class="view-button" popovertarget="file-menu" aria-label="Project and session menu" title="Project and session menu">⋯</button>
@@ -411,6 +412,9 @@
               <button id="mode-sites" type="button" class="rail-button" data-tool="sites" aria-pressed="false" title="Sites: CIF sites, labels, CN and polyhedron volumes">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h16M4 14h16M10 9v11"/></svg><span class="rail-label">Sites</span><span class="rail-hint" aria-hidden="true">CIF sites, labels, CN and polyhedron volumes</span>
             </button>
+              <button id="mode-editor" type="button" class="rail-button" data-tool="editor" aria-pressed="false" title="Edit or build a crystal structure: cell, space group, sites and CIF">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span class="rail-label">Edit</span><span class="rail-hint" aria-hidden="true">Edit or build a crystal structure</span>
+            </button>
               <button id="overlay-menu" data-launcher-group type="button" class="rail-button" aria-controls="overlay-choices" hidden aria-expanded="false" title="Planes, directions and symmetry">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-5 9 5-9 5zM3 14l9 5 9-5"/></svg><span class="rail-label">Overlays</span><span class="rail-hint" aria-hidden="true">Planes, directions and symmetry</span>
             </button>
@@ -725,7 +729,7 @@
                   </div>
                   <h3 class="table-title">Site coordination</h3>
                   <div id="shell-controls" hidden>
-                    <label>All-ligand cutoff (Å) <input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Automatic"></label>
+                    <label class="ps-well" title="All-ligand cutoff distance in Å"><span class="ps-prefix">Cutoff</span><input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Auto"><span class="ps-unit">Å</span></label>
                     <label title="Draw the neighbor hull around the visible copy of this site closest to the center of the plotted structure."><input type="checkbox" id="shell-outline" checked> Show coordination shell</label>
                     <div class="table-scroll"><table class="data-table"><thead><tr><th>Ligand</th><th>Element</th><th>Distance (Å)</th><th>Count</th></tr></thead><tbody id="shell-ligands"></tbody></table></div>
                   </div>
@@ -756,6 +760,73 @@
                   aria-expanded="false"
                   hidden
                 ></button>
+              </div>
+            </section>
+            <section id="tool-window-editor" class="tool-window" data-tool="editor" hidden>
+              <div class="tool-window-body editor-body">
+                <div class="editor-toolbar">
+                  <select id="editor-template" aria-label="Create structure from template" title="Start a new structure from a template"></select>
+                  <button id="editor-export-cif" type="button" class="secondary" title="Download current structure as a CIF file">Export CIF</button>
+                </div>
+                <div class="editor-tabs" role="tablist" aria-label="Structure editor sections">
+                  <button type="button" role="tab" data-editor-tab="cell" aria-pressed="true" aria-selected="true">Cell &amp; Sym</button>
+                  <button type="button" role="tab" data-editor-tab="sites" aria-pressed="false" aria-selected="false">Sites</button>
+                  <button type="button" role="tab" data-editor-tab="cif" aria-pressed="false" aria-selected="false">CIF</button>
+                </div>
+                <div data-editor-pane="cell" class="editor-pane">
+                  <label class="editor-field">
+                    <span>Structure name</span>
+                    <input id="editor-title" type="text" placeholder="Custom Structure" autocomplete="off" />
+                  </label>
+                  <div class="editor-sg-wrap">
+                    <div class="editor-sg-head">
+                      <label for="editor-sg-search">Space group (1–230)</label>
+                      <span id="editor-sg-system" class="editor-system-pill">Cubic</span>
+                    </div>
+                    <input id="editor-sg-search" type="text" placeholder="Search # or symbol (e.g. 225, Fm-3m, Pnma)…" autocomplete="off" spellcheck="false" />
+                    <div id="editor-sg-list" class="editor-sg-list" role="listbox" hidden></div>
+                  </div>
+                  <div class="editor-cell-head">
+                    <span class="section-title">Unit cell</span>
+                    <output id="editor-volume" class="editor-volume"></output>
+                  </div>
+                  <div class="editor-cell-grid">
+                    <label class="ps-well"><span class="ps-prefix">a</span><input id="editor-a" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">b</span><input id="editor-b" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">c</span><input id="editor-c" type="number" step="any" inputmode="decimal" min="0.2" max="500" /><span class="ps-unit">Å</span></label>
+                    <label class="ps-well"><span class="ps-prefix">α</span><input id="editor-alpha" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
+                    <label class="ps-well"><span class="ps-prefix">β</span><input id="editor-beta" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
+                    <label class="ps-well"><span class="ps-prefix">γ</span><input id="editor-gamma" type="number" step="any" inputmode="decimal" min="10" max="170" /><span class="ps-unit">°</span></label>
+                  </div>
+                  <p class="note">Locked parameters follow the chosen crystal system automatically.</p>
+                </div>
+                <div data-editor-pane="sites" class="editor-pane editor-sites-pane" hidden>
+                  <div class="editor-sites-head">
+                    <div class="editor-sites-title">
+                      <span class="editor-eyebrow">Asymmetric sites</span>
+                      <output id="editor-site-count" class="editor-count-pill">0</output>
+                    </div>
+                    <div class="editor-sites-head-actions">
+                      <button id="editor-add-site" type="button" class="secondary editor-add-btn">+ Add</button>
+                      <div class="editor-adp-toggle" role="group" aria-label="Thermal displacement parameter unit">
+                        <button type="button" data-adp-mode="B_iso" aria-pressed="true">B<sub>iso</sub></button>
+                        <button type="button" data-adp-mode="U_iso" aria-pressed="false">U<sub>iso</sub></button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="editor-sites-workspace">
+                    <div id="editor-site-table" class="editor-site-table" role="grid" aria-label="Asymmetric sites"></div>
+                    <section id="editor-site-inspector" class="editor-site-inspector" aria-label="Selected site inspector"></section>
+                  </div>
+                </div>
+                <div data-editor-pane="cif" class="editor-pane" hidden>
+                  <textarea id="editor-cif-text" class="editor-cif-text" spellcheck="false" aria-label="Raw CIF source"></textarea>
+                  <div class="editor-cif-actions">
+                    <button id="editor-apply-cif" type="button" class="primary">Apply CIF</button>
+                    <button id="editor-copy-cif" type="button" class="secondary">Copy CIF</button>
+                  </div>
+                </div>
+                <p id="editor-status" class="note editor-status" role="status" aria-live="polite"></p>
               </div>
             </section>
             <section id="tool-window-extent" class="tool-window" data-tool="extent" hidden>
@@ -877,8 +948,8 @@
                     >
                   </div>
                   <div class="export-row" role="group" aria-label="PNG print resolution">
-                    <label class="export-select"
-                      ><span class="tool-caption">DPI</span
+                    <label class="ps-well export-dpi-well"
+                      ><span class="ps-prefix">DPI</span
                       ><input
                         id="export-dpi"
                         class="tool-field export-dpi"
@@ -1002,9 +1073,9 @@
                   <form id="powder-form">
                     <details id="powder-settings" class="tool-options" open><summary>Powder settings · 2θ range and peak width</summary>
                       <div class="analysis-fields powder-fields">
-                        <label>From 2θ (°)<input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="5" required /></label>
-                        <label>To 2θ (°)<input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="90" required /></label>
-                        <label>Peak FWHM (° 2θ; 0 = sticks)<input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /></label>
+                        <label class="ps-well" title="Minimum 2θ angle in degrees"><span class="ps-prefix">2θ min</span><input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="5" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Maximum 2θ angle in degrees"><span class="ps-prefix">2θ max</span><input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="90" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Peak FWHM in ° 2θ (enter 0 for sticks)"><span class="ps-prefix">FWHM</span><input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /><span class="ps-unit">°</span></label>
                       </div>
                     </details>
                   </form>
@@ -1054,8 +1125,7 @@
                     <div class="detector-controls">
                       <div class="detector-top-bar">
                         <form id="detector-form">
-                          <label for="detector-hkl">Find reflection (h k l)</label>
-                          <input id="detector-hkl" value="2 0 0" required spellcheck="false" enterkeyhint="go" title="Press Enter to rotate to this reflection">
+                          <label class="ps-well detector-hkl-well" for="detector-hkl" title="Find reflection (h k l)"><span class="ps-prefix">Find (hkl)</span><input id="detector-hkl" value="2 0 0" required spellcheck="false" enterkeyhint="go" title="Press Enter to rotate to this reflection"></label>
                           <button type="submit" id="detector-go" aria-label="Rotate to reflection" title="Rotate to reflection">▶</button>
                         </form>
                         <div class="detector-top-buttons">
@@ -1119,10 +1189,10 @@
           <input id="analysis-mode" type="hidden" value="distances" />
           <details id="analysis-settings" class="tool-options" open><summary>Plot settings · range and appearance</summary>
           <div id="analysis-distance-fields" class="analysis-fields">
-            <label>From (Å)<input id="analysis-rMin" type="number" inputmode="decimal" min="0" max="30" step="any" value="0" required /></label>
-            <label>To (Å)<input id="analysis-rMax" type="number" inputmode="decimal" min="0.1" max="30" step="any" value="6" required /></label>
-            <label>Group within (Å)<input id="analysis-tolerance" type="number" inputmode="decimal" min="0.00001" max="0.1" step="any" value="0.001" required /></label>
-            <label class="analysis-pair-field">Atom pairs<select id="analysis-pair"><option value="all">All atom pairs</option></select></label>
+            <label class="ps-well" title="Minimum distance in Å"><span class="ps-prefix">Min</span><input id="analysis-rMin" type="number" inputmode="decimal" min="0" max="30" step="any" value="0" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well" title="Maximum distance in Å"><span class="ps-prefix">Max</span><input id="analysis-rMax" type="number" inputmode="decimal" min="0.1" max="30" step="any" value="6" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well" title="Group distances within tolerance (Å)"><span class="ps-prefix">Tol</span><input id="analysis-tolerance" type="number" inputmode="decimal" min="0.00001" max="0.1" step="any" value="0.001" required /><span class="ps-unit">Å</span></label>
+            <label class="ps-well analysis-pair-field"><span class="ps-prefix">Pairs</span><select id="analysis-pair"><option value="all">All</option></select></label>
           </div>
           <div id="analysis-powder-fields" class="analysis-fields" hidden>
             <label>Wavelength (Å)<input id="analysis-wavelength" type="number" inputmode="decimal" min="0.1" max="3" step="any" value="1.5406" required /></label>
@@ -1185,19 +1255,19 @@
         <p class="hint">Geometry updates immediately. Use Apply orientation after editing a mounting matrix.</p>
         <p id="detector-radiation-note" class="hint detector-radiation-note">λ = 1.5406 Å · set in the XRD bar</p>
         <div id="detector-geometry-fields">
-          <label>Distance (mm)<input id="detector-distance" type="number" inputmode="decimal" min="0.001" step="any" value="100" required></label>
-          <label>Detector shape<select id="detector-outline"><option value="circle">Circular</option><option value="rectangle">Rectangular</option><option value="calibrated" hidden disabled>Calibrated panel</option></select></label>
-          <label id="detector-circle-field">Diameter (mm)<input id="detector-diameter" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-width-field" hidden>Width (mm)<input id="detector-width" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-height-field" hidden>Height (mm)<input id="detector-height" type="number" inputmode="decimal" min="0.001" step="any" value="200" required></label>
-          <label id="detector-panel-field" hidden>Panel size (mm)<output id="detector-panel-size"></output></label>
+          <label class="ps-well" title="Sample-to-detector distance (mm)"><span class="ps-prefix">Dist</span><input id="detector-distance" type="number" inputmode="decimal" min="0.001" step="any" value="100" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well"><span class="ps-prefix">Shape</span><select id="detector-outline"><option value="circle">Circular</option><option value="rectangle">Rectangular</option><option value="calibrated" hidden disabled>Calibrated panel</option></select></label>
+          <label class="ps-well" id="detector-circle-field" title="Detector diameter (mm)"><span class="ps-prefix">Diam</span><input id="detector-diameter" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-width-field" hidden title="Detector width (mm)"><span class="ps-prefix">Width</span><input id="detector-width" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-height-field" hidden title="Detector height (mm)"><span class="ps-prefix">Height</span><input id="detector-height" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
+          <label class="ps-well" id="detector-panel-field" hidden><span class="ps-prefix">Panel</span><output id="detector-panel-size"></output><span class="ps-unit">mm</span></label>
         </div>
         <p id="detector-geometry-error" role="status"></p>
         <details id="detector-wedge"><summary>Rotation-wedge coverage</summary>
           <div class="detector-actions">
-            <label>From ω (°) <input id="detector-from" type="number" inputmode="decimal" min="-180" max="180" step="any" value="-11"></label>
-            <label>To ω (°) <input id="detector-to" type="number" inputmode="decimal" min="-180" max="180" step="any" value="11"></label>
-            <label>DAC half-opening (°) <input id="detector-cone" type="number" inputmode="decimal" min="0" max="90" step="any" placeholder="No DAC"></label>
+            <label class="ps-well" title="Start rotation angle ω (°)"><span class="ps-prefix">ω min</span><input id="detector-from" type="number" inputmode="decimal" min="-180" max="180" step="any" value="-11"><span class="ps-unit">°</span></label>
+            <label class="ps-well" title="End rotation angle ω (°)"><span class="ps-prefix">ω max</span><input id="detector-to" type="number" inputmode="decimal" min="-180" max="180" step="any" value="11"><span class="ps-unit">°</span></label>
+            <label class="ps-well" title="DAC half-opening angle (°)"><span class="ps-prefix">DAC</span><input id="detector-cone" type="number" inputmode="decimal" min="0" max="90" step="any" placeholder="Off"><span class="ps-unit">°</span></label>
           </div>
           <p class="hint">Symmetric cones about the incident beam at ω = 0°, rotating with the spindle.</p>
           <p id="detector-coverage" role="status"></p>

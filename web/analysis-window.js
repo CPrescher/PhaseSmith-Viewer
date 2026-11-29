@@ -409,9 +409,10 @@ export function createAnalysisWindow({
     sync3dActions();
   }
 
-  function calculate() {
+  function calculate({ live = false } = {}) {
     stop();
-    clear();
+    const preserve = live && Boolean(result);
+    if (!preserve) clear();
     if (!win?.open) return;
     if (form && !form.checkValidity()) {
       if (status) status.textContent = "Enter valid values in the marked fields.";
@@ -420,11 +421,13 @@ export function createAnalysisWindow({
     const options = settings(),
       structure = getStructure();
     if (!structure) return;
-    if (status) {
-      status.textContent = "Calculating…";
-      status.classList.remove("error");
+    if (!preserve) {
+      if (status) {
+        status.textContent = "Calculating…";
+        status.classList.remove("error");
+      }
+      win.setAttribute("aria-busy", "true");
     }
-    win.setAttribute("aria-busy", "true");
     worker = new Worker(new URL("./analysis-worker.js", import.meta.url), { type: "module" });
     const active = worker;
     const fail = (message) => {
@@ -441,21 +444,26 @@ export function createAnalysisWindow({
       if (data.error) return fail(data.error);
       stop();
       result = data.result;
+      if (preserve) {
+        selected = -1;
+      }
       if (status) {
         status.textContent = result.rows.length
           ? `${result.rows.length.toLocaleString()} distinct distances`
           : "No pairs in this range.";
         if (result.partialOccupancy)
           status.textContent += " · Partial sites count as whole geometric sites; disorder correlations are not modeled.";
+        status.classList.remove("error");
       }
       if (csv) csv.disabled = !result.rows.length;
       if (saveSvg) saveSvg.disabled = !result.rows.length;
       if (savePng) savePng.disabled = !result.rows.length;
-      if (detail) detail.textContent = "Select a line or table row for details.";
+      if (detail && !preserve) detail.textContent = "Select a line or table row for details.";
       if ($("analysis-results")) $("analysis-results").hidden = !result.rows.length;
       renderLegend();
       renderTable();
       draw();
+      if (preserve) sync3dActions();
     };
     worker.postMessage({ structure, mode: "distances", options });
   }
@@ -853,20 +861,28 @@ export function createAnalysisWindow({
   return {
     open,
     close,
-    setStructure() {
+    setStructure({ live = false } = {}) {
       stop();
-      clear();
+      if (!live) clear();
+      const prevPair = controls.pair?.value ?? "all";
       const elements = [...new Set(getStructure()?.atoms.map((a) => a.element))].sort();
       const pairs = [];
-      if (controls.pair) controls.pair.replaceChildren(new Option("All atom pairs", "all"));
       elements.forEach((a, i) =>
         elements.slice(i).forEach((b) => {
           pairs.push(pairName(a, b));
         }),
       );
       colors = pairColors(pairs);
-      if (controls.pair) [...colors.keys()].forEach((name) => controls.pair.add(new Option(name, name)));
-      if (win?.open) calculate();
+      if (controls.pair) {
+        const nextValues = ["all", ...colors.keys()];
+        const curValues = [...controls.pair.options].map((o) => o.value);
+        if (nextValues.length !== curValues.length || nextValues.some((v, i) => v !== curValues[i])) {
+          controls.pair.replaceChildren(new Option("All", "all"));
+          [...colors.keys()].forEach((name) => controls.pair.add(new Option(name, name)));
+        }
+        controls.pair.value = nextValues.includes(prevPair) ? prevPair : "all";
+      }
+      if (win?.open) calculate({ live });
     },
     exportState: () => ({ ...settings(), mode: "distances", open: Boolean(win?.open) }),
     restoreState(raw) {
@@ -1023,9 +1039,10 @@ export function createPowderPanel({
     if ($("powder-results")) $("powder-results").hidden = true;
   }
 
-  function calculate() {
+  function calculate({ live = false } = {}) {
     stop();
-    clear();
+    const preserve = live && Boolean(result);
+    if (!preserve) clear();
     if (!active) {
       dirty = true;
       return;
@@ -1042,11 +1059,13 @@ export function createPowderPanel({
       return;
     }
     dirty = false;
-    if (status) {
-      status.textContent = "Calculating…";
-      status.classList.remove("error");
+    if (!preserve) {
+      if (status) {
+        status.textContent = "Calculating…";
+        status.classList.remove("error");
+      }
+      host?.setAttribute("aria-busy", "true");
     }
-    host?.setAttribute("aria-busy", "true");
     worker = new Worker(new URL("./analysis-worker.js", import.meta.url), { type: "module" });
     const current = worker;
     const fail = (message) => {
@@ -1216,23 +1235,25 @@ export function createPowderPanel({
       : [];
     const peak = measured.reduce((m, p) => Math.max(m, Math.abs(p[1])), 0);
 
+    const headroom = (hklLabels ? hklLabels.checked : true) ? 18 : 0;
+    const dataH = Math.max(1, plotH - headroom);
     let y, yMajor, yMinor, yTitle;
     if (yMode === "log") {
-      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / 3) * plotH;
+      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / 3) * dataH;
       yMajor = [0.1, 1, 10, 100];
       yMinor = [1, 10]
         .flatMap((scale) => [2, 3, 4, 5, 6, 7, 8, 9].map((n) => (n * scale) / 10))
         .concat([20, 30, 40, 50, 60, 70, 80, 90]);
       yTitle = "Relative intensity (log scale)";
     } else if (yMode === "sqrt") {
-      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / 10) * plotH;
+      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / 10) * dataH;
       yMajor = [0, 1, 5, 10, 25, 50, 100];
       yMinor = [];
       yTitle = "Relative intensity (√ scale)";
     } else {
       const lowest = peak ? measured.reduce((m, p) => Math.min(m, (100 * p[1]) / peak), 0) : 0;
       const yMin = lowest < 0 ? Math.floor(lowest / 10) * 10 : 0;
-      y = (v) => bottom - ((v - yMin) / (100 - yMin)) * plotH;
+      y = (v) => bottom - ((v - yMin) / (100 - yMin)) * dataH;
       ({ major: yMajor, minor: yMinor } = niceTicks(yMin, 100, 4));
       yTitle = "Relative intensity";
     }
@@ -1599,15 +1620,15 @@ export function createPowderPanel({
         highlightDetectorPeak();
       }
     },
-    setStructure() {
+    setStructure({ live = false } = {}) {
       detectorPeak = null;
       pendingHkl = null;
       importVersion++;
-      setObserved(null);
+      if (!live) setObserved(null);
       stop();
-      clear();
+      if (!live) clear();
       dirty = true;
-      if (active) calculate();
+      if (active) calculate({ live });
     },
     exportState: () => ({
       ...settings(),

@@ -53,6 +53,7 @@ import { createReflectionExplorer } from "./reflection-explorer.js";
 import { createRadiation } from "./radiation.js";
 import { createXrdWorkspace } from "./xrd-workspace.js";
 import { createCommandPalette } from "./command-palette.js";
+import { createStructureEditor } from "./structure-editor.js";
 import { createFileIntake } from "./file-intake.js";
 import { normalizePair, pairName as normalizedPairName } from "./pair-presentation.js";
 import {
@@ -1230,6 +1231,35 @@ function initialize() {
     })(),
     onChange: () => scheduleSave(),
   });
+  const structureEditor = createStructureEditor({
+    getStructure: () => structure,
+    getRawCif: () => currentText,
+    onApplyCif: (cif, filename, opts) => {
+      if (exporter.busy) {
+        opts?.onResult?.("Finish or cancel the active export before editing.");
+        return;
+      }
+      userIntent++;
+      load(cif, filename, undefined, null, null, { edit: opts });
+    },
+    onDownloadCif: (text, filename) => {
+      const blob = new Blob([text], { type: "chemical/x-cif;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+  });
+  $("new-structure")?.addEventListener("click", () => {
+    structureEditor.loadTemplate("empty-p1");
+    if ($("tool-window-editor")?.hidden) {
+      $("mode-editor")?.click();
+    }
+  });
   const powderPanel = createPowderPanel({
     radiation,
     getStructure: () => structure,
@@ -1530,8 +1560,8 @@ function initialize() {
     "pointerdown",
     (e) => {
       pointerPressed = true;
-      const open = document.querySelector(".cutoff-tuner:not([hidden])");
-      if (open && !open.closest(".pair-rule").contains(e.target)) {
+      const open = document.querySelector(".pair-rule .cutoff-tuner:not([hidden])");
+      if (open && !open.closest(".pair-rule")?.contains(e.target)) {
         finishDismiss();
         pendingDismiss = { tuner: open, timer: 0 };
       }
@@ -1619,13 +1649,18 @@ function initialize() {
         };
         const dash = make("span", { className: "dash", textContent: "–" });
         dash.setAttribute("aria-hidden", "true");
-        const cutoff = make("label", { className: "pair-cutoff" });
+        const cutoff = make("label", { className: "ps-well pair-cutoff" });
         const cutoffCaption = make("span", {
-          className: "micro",
-          textContent: "cutoff Å",
+          className: "ps-prefix micro",
+          textContent: "cut",
         });
         cutoffCaption.setAttribute("aria-hidden", "true");
-        cutoff.append(cutoffCaption, inputs.cutoff);
+        const cutoffUnit = make("span", {
+          className: "ps-unit",
+          textContent: "Å",
+        });
+        cutoffUnit.setAttribute("aria-hidden", "true");
+        cutoff.append(cutoffCaption, inputs.cutoff, cutoffUnit);
         const main = make("div", { className: "pair-main" });
         main.append(inputs.center, dash, inputs.neighbor, cutoff, remove);
         // Cutoff tuner: opens over the row below the field with a
@@ -3541,7 +3576,7 @@ function initialize() {
     d.append(s, b);
     return d;
   }
-  function display(data) {
+  function display(data, { live = false } = {}) {
     // A new file or data block starts clean: queued rebuilds from the
     // previous document are cancelled and appearance overrides forgotten.
     linkDetectorView(null);
@@ -3652,11 +3687,12 @@ function initialize() {
     styleEditor.clear();
     renderSiteTable();
     updateAsymmetricNote();
-    xrdWorkspace.setActive(null);
-    structureAnalysis.setStructure();
-    powderPanel.setStructure();
+    if (!live) xrdWorkspace.setActive(null);
+    structureAnalysis.setStructure({ live });
+    powderPanel.setStructure({ live });
     reflectionExplorer.setStructure();
     diffractionDetector.setStructure();
+    structureEditor.syncFromStructure(structure);
   }
   const worker = new Worker(new URL("./import-worker.js", import.meta.url), {
     type: "module",
@@ -3676,6 +3712,11 @@ function initialize() {
     $("block").disabled = false;
     updateProjectButtons();
     if (data.error) {
+      if (task.edit) {
+        updateHistoryButtons();
+        task.edit.onResult?.(data.error);
+        return;
+      }
       if (task.project) {
         projectStatus(`Could not open ${task.project.name}: ${data.error}`, true);
         setError(`Could not open this project: ${data.error}`);
@@ -3699,11 +3740,49 @@ function initialize() {
       if (!structure) $("name").textContent = "Open a crystal structure";
       return;
     }
+    const savedEditCam = task.edit?.keepCamera && structure
+      ? {
+          position: camera.position.clone(),
+          target: controls.target.clone(),
+          up: camera.up.clone(),
+          quaternion: camera.quaternion.clone(),
+        }
+      : null;
     historyReady = false;
     clearHistoryGesture();
     currentText = task.text;
     currentFilename = task.filename;
-    display(data);
+    display(data, { live: Boolean(task.edit) });
+    if (savedEditCam) {
+      stopMotion();
+      camera.position.copy(savedEditCam.position);
+      camera.up.copy(savedEditCam.up);
+      camera.quaternion.copy(savedEditCam.quaternion);
+      controls.target.copy(savedEditCam.target);
+      controls.update();
+      if (extentFitsInCurrentView()) {
+        const { distance } = computeFit(true);
+        fitDistance = distance;
+        controls.maxDistance = fitDistance * 12;
+        controls.minDistance = fitDistance * 0.03;
+        camera.near = Math.max(fitDistance / 1000, 0.001);
+        camera.far = Math.max(camera.far, fitDistance * 100);
+        camera.updateProjectionMatrix();
+        invalidate();
+      } else {
+        reset(true);
+      }
+    }
+    if (task.edit?.restoreState) {
+      try {
+        restoreViewerState({ ...exportViewerState(), ...task.edit.restoreState }, { trusted: true });
+      } catch (error) {
+        console.error(error);
+      }
+    }
+    if (task.edit) {
+      task.edit.onResult?.(null, data.atoms?.length ?? 0);
+    }
     if (task.restore) {
       try {
         // Local browser autosaves are trusted; externally imported .psv files
@@ -3733,8 +3812,14 @@ function initialize() {
           saveSuspended--;
         }
         if (displayedGeneration !== structureGeneration) return;
-        history.reset(exportHistoryState());
-        if (desktop && task.restore && !task.project) history.resume(task.restore.undoHistory);
+        if (task.edit?.fromHistory || task.edit?.preview) {
+          // Undo/redo or live slider preview: keep the existing history timeline intact.
+        } else if (task.edit) {
+          history.checkpoint(exportHistoryState(), task.edit.label || "Edit structure");
+        } else {
+          history.reset(exportHistoryState());
+          if (desktop && task.restore && !task.project) history.resume(task.restore.undoHistory);
+        }
         historyReady = true;
         updateHistoryButtons();
         updateProjectButtons();
@@ -3752,17 +3837,19 @@ function initialize() {
     setError("The crystal reader could not start. Reload the viewer and try again.");
     console.error(e);
   };
-  function load(text, filename, block, restore = null, project = null) {
+  function load(text, filename, block, restore = null, project = null, { edit = null } = {}) {
     if (saveTimer) saveNow();
-    flushHistory();
-    setError("");
-    $("loading").hidden = false;
-    $("open").disabled = true;
-    $("block").disabled = true;
-    updateHistoryButtons();
-    updateProjectButtons();
+    if (!edit?.preview) flushHistory();
+    if (!edit) setError("");
+    if (!edit?.preview) {
+      $("loading").hidden = false;
+      $("open").disabled = true;
+      $("block").disabled = true;
+      updateHistoryButtons();
+      updateProjectButtons();
+    }
     const id = ++request;
-    pending.set(id, { id, text, filename, block, restore, project, intent: userIntent });
+    pending.set(id, { id, text, filename, block, restore, project, edit, intent: userIntent });
     worker.postMessage({ id, text, block });
   }
   async function openLibraryEntry(entry, startup = false) {
@@ -4845,7 +4932,11 @@ function initialize() {
   function exportHistoryState() {
     const s = exportViewerState();
     const keys = ["ranges", "boundary", "cell", "polyhedraOnly", "polyhedraVisible", "rules", "appearance", "atoms", "asymmetric", "highlightedSite", "shellCutoff", "shellOutline", "lattice", "camera", "activeView", "measure"];
-    return Object.fromEntries(keys.map((key) => [key, s[key]]));
+    return {
+      ...Object.fromEntries(keys.map((key) => [key, s[key]])),
+      cifText: currentText,
+      cifFilename: currentFilename,
+    };
   }
   const historyEqual = (a, b) => JSON.stringify(a, (key, value) =>
     // Ignore floating point drift from controls.update(), retaining the
@@ -4975,6 +5066,13 @@ function initialize() {
     closeTuners();
     stopMotion();
     try {
+      if (state.cifText && state.cifText !== currentText) {
+        userIntent++;
+        load(state.cifText, state.cifFilename || currentFilename, undefined, null, null, {
+          edit: { keepCamera: true, fromHistory: true, restoreState: state },
+        });
+        return;
+      }
       const live = exportHistoryState();
       const sceneOnly = ({ camera, activeView, ...scene }) => scene;
       if (historyEqual(sceneOnly(live), sceneOnly(state))) restoreCameraState(state);
