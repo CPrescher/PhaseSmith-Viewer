@@ -133,32 +133,32 @@
     "display": 740
   },
   "pairs": {
-    "width": 336,
-    "height": 577,
+    "width": 376,
+    "height": 522,
     "display": 420
   },
   "sites": {
-    "width": 336,
+    "width": 376,
     "height": 577,
     "display": 420
   },
   "extent": {
-    "width": 336,
+    "width": 376,
     "height": 289,
     "display": 420
   },
   "appearance": {
-    "width": 336,
-    "height": 551,
+    "width": 376,
+    "height": 508,
     "display": 420
   },
   "lattice": {
-    "width": 336,
+    "width": 376,
     "height": 353,
     "display": 420
   },
   "export": {
-    "width": 336,
+    "width": 376,
     "height": 552,
     "display": 420
   },
@@ -281,8 +281,8 @@
     "display": 680
   },
   "directions": {
-    "width": 336,
-    "height": 272,
+    "width": 376,
+    "height": 235,
     "display": 420
   },
   "reflection": {
@@ -296,8 +296,8 @@
     "display": 680
   },
   "radii": {
-    "width": 310,
-    "height": 136,
+    "width": 350,
+    "height": 166,
     "display": 420
   }
 }

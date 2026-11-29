@@ -45,7 +45,7 @@ Tap **Tools** to reveal the labeled menu shown below, then choose the tool. Its 
 | Tool label | Opens | Guide |
 | --- | --- | --- |
 | **Bonds & polyhedra** | Bonds, coordination cutoffs and polyhedra | [Bonds and polyhedra](./coordination.md) |
-| **Structure** | Asymmetric sites, live structure editor (cell, 230 space groups, sites, CIF), labels, coordination shells and polyhedron volumes | [Files, library, and editing](./structures.md#create-or-edit-a-structure) · [Measurements and sites](./measurements.md#site-labels-and-polyhedron-volumes) |
+| **Structure** | Asymmetric sites, live structure editor (cell, 230 space groups, sites, CIF), and site labels | [Files, library, and editing](./structures.md#create-or-edit-a-structure) · [Measurements and sites](./measurements.md#site-labels-and-asymmetric-sites) |
 | **Planes**, **Directions**, **Symmetry** | Planes, arrows and symmetry overlays | [Planes and directions](./lattice.md) |
 | **Extent** | Displayed fractional-coordinate range | [Plotting extent](./navigation.md#plotting-extent) |
 | **Distances** | Periodic interatomic distance distribution | [Pair distances](./plots.md#pair-distances) |

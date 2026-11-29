@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## [v1.4.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.4.0) · 2026-11-29
+
+### Added
+
+- **Neutron & Electron diffraction probes**: choose **X-ray**, **Neutron**, or **Electron** in the **Diffraction** radiation bar with probe-specific presets (`Cu / Mo / Ag`, `Thermal / Reactor / Cold`, `80 / 100 / 200 / 300 kV`) and live `keV` / `meV` / `kV` readouts. Neutron mode uses bound coherent scattering lengths $b_c$ (distinguishing `H` and `D` / `H-2`) and constant-wavelength Lorentz factors; Electron mode uses neutral-atom Mott–Bethe form factors and relativistic wavelengths.
+- **TEM / SAED Electron Diffraction in Detector**: switching Detector to **Electron** enters a thin-foil SAED workspace with per-probe camera length memory (`2500 mm` default), **Zone `[uvw]`** alignment presets and live overbar zone badge, adjustable relrod excitation-error tolerance $s_{\max}$, direct drag-to-tilt on the detector canvas, and spring-return **Pad** (2D joystick) / **Sliders** double-tilt `α` & `β` controls.
+- **TCH pseudo-Voigt powder profiles**: choose between constant-FWHM **Gaussian** (down to `0.0005°` for sharp ED peaks) and area-conserving **Thompson–Cox–Hastings (TCH) pseudo-Voigt** (`U, V, W, X, Y`) in **Powder settings**.
+- **Powder vertical auto-scaling on zoom & pan**: zooming or right-drag panning horizontally in the Powder plot automatically rescales the vertical axis (`Linear`, `√I`, `Log(I)`) and peak-label threshold to the visible peaks.
+- **Context-aware Diffraction help (`?`)**: opens the exact documentation section for the active tab and probe.
+- **Contextual Overlays visibility toggle**: appears in the lower-left bar whenever at least one plane or direction exists.
+
+### Changed
+
+- **Streamlined Structure pane**: removed redundant site-coordination and polyhedra tables (CN and volumes remain in **Bonds & polyhedra** and **Info**), enlarged the wide sites table, enforced a `360 px` desktop dock width, made site rows click-to-select only, and formatted oxidation states as superscripts (`Al³⁺`, `O²⁻`) in the sites table.
+
+### Fixed
+
+- **Constant-$d$ probe switching in Powder**: switching between X-ray, Neutron, and Electron in `2θ` mode converts `2θ min` / `2θ max` via Bragg's law to preserve the same $d$-spacing range (preventing reflection-limit overflows on large cells such as Albite) and updates default FWHM across `2θ`, `Q`, and `d` modes.
+- **Non-standard CIF symmetry preservation**: editing sites in structures with explicit non-standard CIF symmetry operations (e.g. Albite `C -1`, `Pbnm`) preserves all explicit symops and full unit-cell multiplicity until a new space group is explicitly chosen in **Cell & Sym**.
+
 ## [v1.3.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.3.0) · 2026-11-29
 
 ### Added

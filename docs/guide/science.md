@@ -46,23 +46,26 @@ Partially occupied sites are treated as whole geometric sites for this plot. The
 
 ## Diffraction
 
-For fractional coordinates *(xⱼ, yⱼ, zⱼ)* and occupancy *oⱼ*, the X-ray structure factor is:
+For fractional coordinates *(xⱼ, yⱼ, zⱼ)* and occupancy *oⱼ*, the structure factor is:
 
 <div class="equation">F(hkl) = Σⱼ oⱼ fⱼ(s) Tⱼ(hkl) exp[2πi(hxⱼ + kyⱼ + lzⱼ)]</div>
 
-Here **s = sin(θ)/λ = 1/(2d)**. Neutral-atom Waasmaier–Kirfel form factors depend on *s*. The structure-factor intensity contribution is |F|², and Bragg's law gives the scattering angle:
+Here **s = sin(θ)/λ = 1/(2d)**, the structure-factor intensity contribution is |F|², and Bragg's law gives the scattering angle:
 
 <div class="equation">2d sin θ = λ</div>
 
-The powder calculation sums contributions at the same spacing and includes Friedel mates and multiplicity. Its unpolarized Lorentz–polarization factor is:
+Three scattering probes are supported:
+- **X-ray:** Neutral-atom Waasmaier–Kirfel atomic form factors *fⱼ(s)* (in electrons, valid for *s ≤ 6 Å⁻¹*) with the unpolarized powder Lorentz–polarization factor `LP = (1 + cos² 2θ) / (sin² θ cos θ)`.
+- **Neutron:** Constant bound coherent nuclear scattering lengths *b_c* (in `fm`, distinguishing `H` at −3.74 fm and `D`/`H-2` at +6.67 fm) with the constant-wavelength neutron Lorentz factor `L = 1 / (sin² θ cos θ)`.
+- **Electron:** Neutral-atom Mott–Bethe electron atomic form factors *fₑ(s) = [Z − fₓ(s)] / (8π² a₀ s²)* (in `Å`, with smooth *s → 0* limit) and unpolarized Lorentz factor. In **Detector**, Electron mode simulates kinematical thin-foil SAED patterns using a relrod excitation-error tolerance *|s_g| ≤ s_max*.
 
-<div class="equation">LP = (1 + cos² 2θ) / (sin² θ cos θ)</div>
+The powder calculation sums contributions at the same spacing and includes Friedel mates and multiplicity. Powder profiles support constant-FWHM **Gaussian** broadening or area-conserving **Thompson–Cox–Hastings (TCH) pseudo-Voigt** broadening (*U, V, W, X, Y*).
 
 The displacement factor **Tⱼ** is exp(−8π²Uᵢₛₒs²) for isotropic displacement and exp(−2π²hᵀU∗h) for a fractional displacement tensor. Symmetry-related positions use the rotated tensor. Where the CIF supplies no usable displacement value, Tⱼ = 1. Powder, single-reflection, and detector calculations use the same factors.
 
 In **Style**, enable **50% displacement ellipsoids** to show the probability ellipsoid from the CIF displacement parameters. Positive isotropic values draw a sphere at that probability. Sites without usable values retain their ordinary sphere.
 
-The intensity model omits anomalous scattering, preferred orientation, absorption, and instrumental effects. Integrated line intensities are normalized to a maximum of 100; the displayed Gaussian profile is normalized separately. These are model values, not absolute measured intensities.
+The intensity model omits anomalous scattering, dynamical multiple scattering, preferred orientation, absorption, and instrumental effects. Integrated line intensities are normalized to a maximum of 100; the displayed profile is normalized separately. These are model values, not absolute measured intensities.
 
 ## Symmetry and source data
 

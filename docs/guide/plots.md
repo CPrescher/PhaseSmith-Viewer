@@ -1,6 +1,6 @@
 # Pair distances and diffraction
 
-Choose **Distances** or **Powder** in the analysis group of the right-hand rail (on a phone, open **Tools**). Each entry opens the corresponding plot directly. They share a floating window and retain their settings when you switch. **Reflection** explains one indexed reflection; **Detector** predicts where reflections land. The main crystal remains stationary when opening any of these tools. Drag a window’s title to move it; close it with its active launcher, **×**, or **Escape**.
+Choose **Distances** or **Diffraction** in the analysis group of the right-hand rail (on a phone, open **Tools**). **Diffraction** opens the shared diffraction workspace with **Powder**, **Reflection**, and **Detector** tabs. **Reflection** explains one indexed reflection; **Detector** predicts where reflections land. The main crystal remains stationary when opening any of these tools. Drag a window’s title to move it; close it with its active launcher, **×**, or **Escape**.
 
 Both calculations use the **full symmetry-expanded unit cell**. The displayed extent, hidden spheres, boundary copies, and asymmetric-unit view do not change their results. Plot preferences are saved in the browser session and in `.psv` projects.
 
@@ -40,7 +40,7 @@ Choose **Powder** from the tools, then set:
 | From / To 2θ | 5–90° | Scattering-angle range |
 | Peak FWHM | 0.15° 2θ | Gaussian width for the illustrated profile |
 
-Use **FWHM = 0** for sticks. A nonzero width must be at least **0.01°** and at most **2°**. Wavelengths can range from **0.1 to 3 Å**, and 2θ limits from **0.1 to 170°**, subject to the form-factor range below.
+Use **FWHM = 0** for sticks. A nonzero width must be at least **0.0005°** and at most **2°**. Wavelengths can range from **0.005 to 10 Å**, and 2θ limits from **0.01 to 170°**, subject to the form-factor range below. Drag across the plot to zoom horizontally (the vertical axis automatically rescales to the peaks in view, including when panning left or right with right-drag). Switching between **X-ray**, **Neutron**, and **Electron** in **2θ** mode automatically converts `2θ min` / `2θ max` at constant $d$-spacing so the same reflections remain in range.
 
 <ViewerFigure name="powder" alt="Calculated rock-salt powder pattern with wavelength, angular range, and peak-width controls." />
 
@@ -61,7 +61,7 @@ Select a calculated line, choose a **Reflection family**, and select **Explain t
 ### Peak profile models (Gaussian & TCH pseudo-Voigt)
 
 Under **Powder settings**, choose **Profile**:
-- **Gaussian (default):** Single constant **FWHM** across 2θ (enter `0` for sticks; nonzero values from `0.005°` to `2°`).
+- **Gaussian (default):** Single constant **FWHM** across 2θ (enter `0` for sticks; nonzero values from `0.0005°` to `2°`).
 - **TCH pV:** Thompson–Cox–Hastings pseudo-Voigt profile with angle-dependent Gaussian Caglioti parameters **U, V, W** (deg²) and Lorentzian strain/size parameters **X, Y** (deg), conserving integrated line intensity across 2θ.
 
 ### Neutron diffraction
@@ -88,7 +88,7 @@ See [Scientific conventions](./science.md#diffraction) for the structure-factor 
 
 ## Explore a single reflection
 
-Open **Reflection** and enter the Miller indices and wavelength to inspect how the atomic layers contribute to the reflection. Like the plot windows and Detector, it lives inside the movable **XRD** workspace: its title bar moves it, and its launcher, ×, or Escape closes it without changing the main view. On compact screens, use **Crystal**, **Phase sum**, and **Ray paths** to choose the explanation, and expand **Actions** for **Show on detector**. Choose **Show on detector** to follow that same reflection to its predicted spot. The **(hkl)** field here and in Detector accepts compact entries such as `200` for `2 0 0`. Use spaces for multi-digit indices.
+Open **Reflection** and enter the Miller indices and wavelength to inspect how the atomic layers contribute to the reflection. Like **Powder** and **Detector**, it lives inside the movable **Diffraction** workspace: its title bar moves it, and its launcher, ×, or Escape closes it without changing the main view. On compact screens, use **Crystal**, **Phase sum**, and **Ray paths** to choose the explanation, and expand **Actions** for **Show on detector**. Choose **Show on detector** to follow that same reflection to its predicted spot. The **(hkl)** field here and in Detector accepts compact entries such as `200` for `2 0 0`. Use spaces for multi-digit indices.
 
 <ViewerFigure name="reflection" alt="Reflection explorer showing the selected Miller indices, crystal layers and contributions to the structure factor." />
 
@@ -98,7 +98,7 @@ Open **Reflection** and enter the Miller indices and wavelength to inspect how t
 
 The Ewald sphere shows the reciprocal lattice, the incident beam and the diffracted beam.
 
-In **Detector**, enter **2 0 0** for periclase and press **Enter** to rotate to the reflection. Step through other crossings with **Previous reflection** and **Next reflection**. Choose **Inspect in 3D** to pin the reflecting `(hkl)` plane family into **Planes** and align the main crystal to the Bragg orientation while keeping the XRD workspace open so you can orbit and inspect the plane freely. On phones, switch between **Ewald sphere** and **Detector spots**. In landscape, the controls and diagrams scroll independently. With Powder open, selecting a detector reflection synchronizes the wavelength and extends the plot range if needed to include its powder line.
+In **Detector**, enter **2 0 0** for periclase and press **Enter** to rotate to the reflection. Step through other crossings with **Previous reflection** and **Next reflection**. Choose **Inspect in 3D** to pin the reflecting `(hkl)` plane family into **Planes** and align the main crystal to the Bragg orientation while keeping the Diffraction workspace open so you can orbit and inspect the plane freely. On phones, switch between **Ewald sphere** and **Detector spots**. In landscape, the controls and diagrams scroll independently. With Powder open, selecting a detector reflection synchronizes the wavelength and extends the plot range if needed to include its powder line.
 
 Geometry edits apply immediately; mounting matrices use **Apply orientation**. Open **Options**, a movable window beside the detector on a wide screen, to change the wavelength, detector distance, or detector shape, import a PONI calibration, or set the specimen orientation and rotation axis.
 

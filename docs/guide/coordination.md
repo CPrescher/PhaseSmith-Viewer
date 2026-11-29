@@ -26,14 +26,8 @@ Transparent faces from all pairs and lattice planes are composed in depth order 
 
 By default, surrounding atoms stay visible when you enable polyhedra. Expand **Atom visibility** below the pair rows and select **Hide atoms outside polyhedra** to show only their centers and vertices. Changing the cutoff changes which neighbors qualify for the display; the imported atom positions stay fixed.
 
-## Inspect all neighbors of one site
-
-Select an independent site in **Sites** to inspect its neighbors. The table groups periodic neighbors by ligand site and distance across all elements. Leave the cutoff blank for an estimated first shell, or enter a distance in Å. Enable **Show coordination shell** to draw the hull around the equivalent atom closest to the center of the displayed structure. A planar carbonate shell appears as a triangle.
-
-For fluorapatite, select **Ca2** and enter **2.8 Å** to see seven neighbors, including both O and F. The summary gives the mean distance and Baur distortion index D, the mean absolute deviation in bond length divided by the mean bond length. A three-dimensional shell also has a convex-hull volume. Partially occupied neighbors contribute whole positions to the geometric count.
-
 ## Try a worked example
 
 Open <a href="../?example=forsterite" target="_blank" rel="noopener">the forsterite example</a> for a worked example using the Mg end member of olivine (Boström, 1987, *American Mineralogist* 72, 965–972, AMCSD 0001118). The Si–O and Mg–O cutoffs of 1.80 Å and 2.30 Å include the complete first coordination shells. Hide one rule to examine the other. Lower the Mg–O cutoff to 2.15 Å to retain all six neighbors around Mg1 and three around Mg2.
 
-Each pair shows the coordination number and convex-hull volume for its central sites. Open **Sites** for the table across all pairs. See [Measurements and sites](./measurements.md) and [Scientific conventions](./science.md#coordination-and-polyhedron-volume) for their interpretation.
+Each pair card in **Bonds & polyhedra** reports the coordination number and convex-hull volume for its central sites, and clicking any atom in **Info** mode shows its full coordination details. See [Measurements and sites](./measurements.md) and [Scientific conventions](./science.md#coordination-and-polyhedron-volume) for their interpretation.

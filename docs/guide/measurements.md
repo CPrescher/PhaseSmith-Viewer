@@ -18,13 +18,11 @@ Click **Distance**, the **↔** button beside Info, and then pick two atoms in t
 
 Click **Angle**, the **∠** button beside Distance, and pick three atoms in A–B–C order. The second atom is the angle vertex. Select **↔** (Distance) to return to two-atom distance measurements.
 
-## Site labels and polyhedron volumes
+## Site labels and asymmetric sites
 
-<ViewerFigure name="sites" alt="Sites and volumes window showing original CIF sites and the coordination table." />
+<ViewerFigure name="sites" alt="Structure window showing the asymmetric CIF sites table and active-site inspector." />
 
-Choose **Sites**, the second button on the right-hand tool rail (or **Tools → Sites** on a phone), to see the original CIF site labels, fractional coordinates and occupancies. **Site labels** annotates visible spheres. Tap a table row to highlight visible copies of that site. The polyhedron table reports coordination numbers and convex-hull volumes in Å³ by central site. These volumes use the physical atomic coordinates.
-
-**Show coordination shell** draws the neighbor hull around one equivalent atom: the visible copy closest to the center of the plotted structure. Rotating or panning the view keeps that choice fixed; changing the plotted extent or atom visibility chooses the closest available copy again. All equivalent site copies remain highlighted. The hull includes periodic neighbors within the site cutoff, so a large cutoff can encompass several neighbor layers and extend beyond the plotted atoms.
+Choose **Structure** on the right-hand tool rail (or **Tools → Structure** on a phone) to see and edit the original CIF site labels, elements, charges, fractional coordinates, and occupancies. **Site labels** annotates visible spheres. Click a table row to highlight visible copies of that site and inspect or edit its parameters. Coordination numbers and convex-hull polyhedron volumes in Å³ are reported per pair in **Bonds & polyhedra** and in the **Info** card when picking an atom.
 
 ## Asymmetric unit
 

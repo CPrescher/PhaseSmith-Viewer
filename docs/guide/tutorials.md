@@ -28,9 +28,9 @@ Enable **Polyhedra** for **Mg–O**, then clear it for **Si–O**.
 
 ### 4. Compare the independent sites
 
-Re-enable **Si–O Polyhedra** so both pairs are active. Choose **Sites** on the tool rail and scroll to the polyhedron table.
+Re-enable **Si–O Polyhedra** so both pairs are active, and check the per-site coordination summary inside the **Mg–O** and **Si–O** cards—or open **Structure** on the tool rail to inspect and highlight the independent `Mg1`, `Mg2`, and `Si` sites.
 
-<ViewerFigure name="tutorial-forsterite-sites" alt="Sites table showing Mg1 and Mg2 with coordination six and Si with coordination four, alongside their polyhedron volumes." caption="Check the table: Mg1 and Mg2 both have CN 6, but their volumes differ—about 11.787 and 12.392 Å³. Si has CN 4 and a volume of about 2.208 Å³." />
+<ViewerFigure name="tutorial-forsterite-sites" alt="Structure pane showing the independent sites of forsterite (Mg1, Mg2, Si, O1, O2, O3)." caption="Forsterite has two crystallographically distinct magnesium sites (Mg1 and Mg2): both have CN 6 at 2.30 Å, with different octahedron volumes (~11.787 and 12.392 Å³), while Si has CN 4 (~2.208 Å³)." />
 
 ### 5. Shorten the magnesium cutoff
 
