@@ -3762,6 +3762,13 @@ function initialize() {
         reset(true);
       }
     }
+    if (task.edit?.restoreState) {
+      try {
+        restoreViewerState({ ...exportViewerState(), ...task.edit.restoreState }, { trusted: true });
+      } catch (error) {
+        console.error(error);
+      }
+    }
     if (task.edit) {
       task.edit.onResult?.(null, data.atoms?.length ?? 0);
     }
@@ -3794,8 +3801,14 @@ function initialize() {
           saveSuspended--;
         }
         if (displayedGeneration !== structureGeneration) return;
-        history.reset(exportHistoryState());
-        if (desktop && task.restore && !task.project) history.resume(task.restore.undoHistory);
+        if (task.edit?.fromHistory || task.edit?.preview) {
+          // Undo/redo or live slider preview: keep the existing history timeline intact.
+        } else if (task.edit) {
+          history.checkpoint(exportHistoryState(), task.edit.label || "Edit structure");
+        } else {
+          history.reset(exportHistoryState());
+          if (desktop && task.restore && !task.project) history.resume(task.restore.undoHistory);
+        }
         historyReady = true;
         updateHistoryButtons();
         updateProjectButtons();
@@ -3815,13 +3828,15 @@ function initialize() {
   };
   function load(text, filename, block, restore = null, project = null, { edit = null } = {}) {
     if (saveTimer) saveNow();
-    flushHistory();
+    if (!edit?.preview) flushHistory();
     if (!edit) setError("");
-    $("loading").hidden = false;
-    $("open").disabled = true;
-    $("block").disabled = true;
-    updateHistoryButtons();
-    updateProjectButtons();
+    if (!edit?.preview) {
+      $("loading").hidden = false;
+      $("open").disabled = true;
+      $("block").disabled = true;
+      updateHistoryButtons();
+      updateProjectButtons();
+    }
     const id = ++request;
     pending.set(id, { id, text, filename, block, restore, project, edit, intent: userIntent });
     worker.postMessage({ id, text, block });
@@ -4906,7 +4921,11 @@ function initialize() {
   function exportHistoryState() {
     const s = exportViewerState();
     const keys = ["ranges", "boundary", "cell", "polyhedraOnly", "polyhedraVisible", "rules", "appearance", "atoms", "asymmetric", "highlightedSite", "shellCutoff", "shellOutline", "lattice", "camera", "activeView", "measure"];
-    return Object.fromEntries(keys.map((key) => [key, s[key]]));
+    return {
+      ...Object.fromEntries(keys.map((key) => [key, s[key]])),
+      cifText: currentText,
+      cifFilename: currentFilename,
+    };
   }
   const historyEqual = (a, b) => JSON.stringify(a, (key, value) =>
     // Ignore floating point drift from controls.update(), retaining the
@@ -5036,6 +5055,13 @@ function initialize() {
     closeTuners();
     stopMotion();
     try {
+      if (state.cifText && state.cifText !== currentText) {
+        userIntent++;
+        load(state.cifText, state.cifFilename || currentFilename, undefined, null, null, {
+          edit: { keepCamera: true, fromHistory: true, restoreState: state },
+        });
+        return;
+      }
       const live = exportHistoryState();
       const sceneOnly = ({ camera, activeView, ...scene }) => scene;
       if (historyEqual(sceneOnly(live), sceneOnly(state))) restoreCameraState(state);

@@ -1216,23 +1216,25 @@ export function createPowderPanel({
       : [];
     const peak = measured.reduce((m, p) => Math.max(m, Math.abs(p[1])), 0);
 
+    const headroom = (hklLabels ? hklLabels.checked : true) ? 18 : 0;
+    const dataH = Math.max(1, plotH - headroom);
     let y, yMajor, yMinor, yTitle;
     if (yMode === "log") {
-      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / 3) * plotH;
+      y = (v) => bottom - ((Math.log10(Math.max(0.1, v)) + 1) / 3) * dataH;
       yMajor = [0.1, 1, 10, 100];
       yMinor = [1, 10]
         .flatMap((scale) => [2, 3, 4, 5, 6, 7, 8, 9].map((n) => (n * scale) / 10))
         .concat([20, 30, 40, 50, 60, 70, 80, 90]);
       yTitle = "Relative intensity (log scale)";
     } else if (yMode === "sqrt") {
-      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / 10) * plotH;
+      y = (v) => bottom - (Math.sqrt(Math.max(0, v)) / 10) * dataH;
       yMajor = [0, 1, 5, 10, 25, 50, 100];
       yMinor = [];
       yTitle = "Relative intensity (√ scale)";
     } else {
       const lowest = peak ? measured.reduce((m, p) => Math.min(m, (100 * p[1]) / peak), 0) : 0;
       const yMin = lowest < 0 ? Math.floor(lowest / 10) * 10 : 0;
-      y = (v) => bottom - ((v - yMin) / (100 - yMin)) * plotH;
+      y = (v) => bottom - ((v - yMin) / (100 - yMin)) * dataH;
       ({ major: yMajor, minor: yMinor } = niceTicks(yMin, 100, 4));
       yTitle = "Relative intensity";
     }

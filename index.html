@@ -765,11 +765,7 @@
               <div class="tool-window-body editor-body">
                 <div class="editor-toolbar">
                   <select id="editor-template" aria-label="Create structure from template" title="Start a new structure from a template"></select>
-                  <div class="editor-toolbar-actions">
-                    <button id="editor-undo" type="button" class="secondary" disabled title="Undo structure edit" aria-label="Undo structure edit">↶</button>
-                    <button id="editor-redo" type="button" class="secondary" disabled title="Redo structure edit" aria-label="Redo structure edit">↷</button>
-                    <button id="editor-export-cif" type="button" class="secondary" title="Download current structure as a CIF file">Export CIF</button>
-                  </div>
+                  <button id="editor-export-cif" type="button" class="secondary" title="Download current structure as a CIF file">Export CIF</button>
                 </div>
                 <div class="editor-tabs" role="tablist" aria-label="Structure editor sections">
                   <button type="button" role="tab" data-editor-tab="cell" aria-pressed="true" aria-selected="true">Cell &amp; Sym</button>
@@ -804,22 +800,14 @@
                   <p class="note">Locked parameters follow the chosen crystal system automatically.</p>
                 </div>
                 <div data-editor-pane="sites" class="editor-pane" hidden>
-                  <div class="table-scroll editor-sites-scroll">
-                    <table class="data-table editor-sites-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Site</th>
-                          <th scope="col">El</th>
-                          <th scope="col">x</th>
-                          <th scope="col">y</th>
-                          <th scope="col">z</th>
-                          <th scope="col">Occ</th>
-                          <th scope="col"><span class="sr-only">Actions</span></th>
-                        </tr>
-                      </thead>
-                      <tbody id="editor-sites-body"></tbody>
-                    </table>
+                  <div class="editor-sites-head">
+                    <span class="section-title">Asymmetric sites</span>
+                    <div class="editor-adp-toggle" role="group" aria-label="Thermal displacement parameter unit">
+                      <button type="button" data-adp-mode="B_iso" aria-pressed="true">B<sub>iso</sub></button>
+                      <button type="button" data-adp-mode="U_iso" aria-pressed="false">U<sub>iso</sub></button>
+                    </div>
                   </div>
+                  <div id="editor-sites-list" class="editor-sites-list"></div>
                   <div class="editor-sites-footer">
                     <button id="editor-add-site" type="button" class="secondary">+ Add site</button>
                     <span class="note">Fractions like <code>1/3</code> or <code>1/4</code> supported.</span>

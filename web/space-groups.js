@@ -65,7 +65,21 @@ export function crystalSystemForNumber(num) {
   return "Triclinic";
 }
 
-const normHm = (s) => String(s ?? "").replace(/\s+/g, "").toLowerCase();
+const SUB_DIGITS = { "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅" };
+const UNSUB_DIGITS = { "₁": "1", "₂": "2", "₃": "3", "₄": "4", "₅": "5" };
+
+export function formatHmDisplay(hm) {
+  return String(hm ?? "")
+    .replace(/-([1346])/g, "$1\u0304")
+    .replace(/([2346])([1-5])(?=\b|\/|\s|$)/g, (_, axis, sub) => axis + (SUB_DIGITS[sub] ?? sub));
+}
+
+const normHm = (s) =>
+  String(s ?? "")
+    .replace(/([1346])\u0304/g, "-$1")
+    .replace(/[₁₂₃₄₅]/g, (ch) => UNSUB_DIGITS[ch] ?? ch)
+    .replace(/\s+/g, "")
+    .toLowerCase();
 
 export const SPACE_GROUPS = HM_BY_NUMBER.slice(1).map((hm, idx) => {
   const number = idx + 1;
@@ -92,12 +106,10 @@ export function findSpaceGroup(query) {
   return SPACE_GROUPS.find((sg) => sg.norm === nq) ?? null;
 }
 
-export function searchSpaceGroups(query, limit = 16) {
+export function searchSpaceGroups(query, limit = 230) {
   const q = String(query ?? "").trim();
   if (!q) {
-    // Popular crystallography space groups first when search is empty
-    const featured = [1, 2, 14, 15, 62, 63, 139, 141, 152, 166, 167, 194, 221, 225, 227, 229];
-    return featured.map((n) => SPACE_GROUPS[n - 1]).slice(0, limit);
+    return SPACE_GROUPS.slice(0, limit);
   }
   const nq = normHm(q);
   const numMatch = /^\d{1,3}$/.test(q) ? Number(q) : null;
@@ -205,11 +217,39 @@ function sanitizeDataBlock(title) {
   return `data_${slug || "custom_structure"}`;
 }
 
+export const EIGHT_PI_SQ = 8 * Math.PI * Math.PI;
+
+export function formatTypeSymbol(element, charge = 0) {
+  const el = String(element ?? "Si").trim() || "Si";
+  const q = Math.trunc(Number(charge) || 0);
+  if (q === 0) return el;
+  const sign = q > 0 ? "+" : "-";
+  const mag = Math.abs(q);
+  return mag === 1 ? `${el}${sign}` : `${el}${mag}${sign}`;
+}
+
+export function parseTypeSymbol(raw) {
+  const s = String(raw ?? "").trim();
+  const m = s.match(/^([A-Z][a-z]?)(?:(\d+)?([+-])|([+-])(\d+))?$/);
+  if (!m) return { element: "Si", charge: 0 };
+  const element = m[1];
+  let charge = 0;
+  if (m[3]) {
+    const mag = m[2] ? Number(m[2]) : 1;
+    charge = m[3] === "+" ? mag : -mag;
+  } else if (m[4]) {
+    const mag = m[5] ? Number(m[5]) : 1;
+    charge = m[4] === "+" ? mag : -mag;
+  }
+  return { element, charge };
+}
+
 export function generateCif(model) {
   const title = String(model.title ?? "Custom Structure").trim() || "Custom Structure";
   const sg = spaceGroupByNumber(model.spaceGroupNumber) ?? findSpaceGroup(model.spaceGroupHm) ?? SPACE_GROUPS[0];
   const cell = enforceCellConstraints(model.cell ?? {}, sg.system);
   const sites = Array.isArray(model.sites) ? model.sites : [];
+  const useUiso = model.adpMode === "U_iso";
 
   const lines = [
     sanitizeDataBlock(title),
@@ -230,20 +270,22 @@ export function generateCif(model) {
     "_atom_site_fract_y",
     "_atom_site_fract_z",
     "_atom_site_occupancy",
-    "_atom_site_B_iso_or_equiv",
+    useUiso ? "_atom_site_U_iso_or_equiv" : "_atom_site_B_iso_or_equiv",
   ];
 
   for (let i = 0; i < sites.length; i++) {
     const s = sites[i];
     const el = String(s.element ?? "Si").trim() || "Si";
+    const typeSym = formatTypeSymbol(el, s.charge ?? 0);
     const label = (String(s.label ?? "").trim() || `${el}${i + 1}`).replace(/\s+/g, "_");
     const x = parseFraction(s.x);
     const y = parseFraction(s.y);
     const z = parseFraction(s.z);
     const occ = Number.isFinite(Number(s.occ)) ? Math.max(0.001, Math.min(1, Number(s.occ))) : 1;
     const bIso = Number.isFinite(Number(s.bIso)) && Number(s.bIso) >= 0 ? Number(s.bIso) : 0.5;
+    const adpVal = useUiso ? bIso / EIGHT_PI_SQ : bIso;
     lines.push(
-      `${label} ${el} ${fmtNum(Number.isFinite(x) ? x : 0, 6)} ${fmtNum(Number.isFinite(y) ? y : 0, 6)} ${fmtNum(Number.isFinite(z) ? z : 0, 6)} ${fmtNum(occ, 4)} ${fmtNum(bIso, 4)}`,
+      `${label} ${typeSym} ${fmtNum(Number.isFinite(x) ? x : 0, 6)} ${fmtNum(Number.isFinite(y) ? y : 0, 6)} ${fmtNum(Number.isFinite(z) ? z : 0, 6)} ${fmtNum(occ, 4)} ${fmtNum(adpVal, useUiso ? 5 : 4)}`,
     );
   }
   return lines.join("\n") + "\n";
@@ -253,31 +295,45 @@ export function extractEditableModel(structure) {
   if (!structure) return null;
   const meta = structure.metadata ?? {};
   const sg =
+    spaceGroupByNumber(structure.matchedGroup?.number) ??
     spaceGroupByNumber(meta.space_group_number) ??
+    findSpaceGroup(structure.matchedGroup?.symbol) ??
     findSpaceGroup(meta.space_group_hm) ??
     SPACE_GROUPS[0];
+  const cp = Array.isArray(structure.cellParameters) ? structure.cellParameters : null;
   const cell = {
-    a: Number(structure.cell?.a) || 5,
-    b: Number(structure.cell?.b) || 5,
-    c: Number(structure.cell?.c) || 5,
-    alpha: Number(structure.cell?.alpha) || 90,
-    beta: Number(structure.cell?.beta) || 90,
-    gamma: Number(structure.cell?.gamma) || 90,
+    a: Number(cp?.[0] ?? structure.cell?.a) || 5,
+    b: Number(cp?.[1] ?? structure.cell?.b) || 5,
+    c: Number(cp?.[2] ?? structure.cell?.c) || 5,
+    alpha: Number(cp?.[3] ?? structure.cell?.alpha) || 90,
+    beta: Number(cp?.[4] ?? structure.cell?.beta) || 90,
+    gamma: Number(cp?.[5] ?? structure.cell?.gamma) || 90,
   };
   const rawSites = Array.isArray(structure.independentSites) && structure.independentSites.length
     ? structure.independentSites
     : structure.atoms ?? [];
-  const sites = rawSites.map((s, i) => ({
-    label: s.label || `${s.element || "X"}${i + 1}`,
-    element: s.element || "Si",
-    x: formatCoordinate(s.frac?.[0] ?? 0),
-    y: formatCoordinate(s.frac?.[1] ?? 0),
-    z: formatCoordinate(s.frac?.[2] ?? 0),
-    occ: Number.isFinite(Number(s.occupancy)) ? Number(s.occupancy) : 1,
-    bIso: Number.isFinite(Number(s.bIso)) ? Number(s.bIso) : Number.isFinite(Number(s.uIso)) ? Number((s.uIso * 8 * Math.PI * Math.PI).toFixed(4)) : 0.5,
-  }));
+  const sites = rawSites.map((s, i) => {
+    const parsedSym = parseTypeSymbol(s.typeSymbol || s.element || "Si");
+    const charge = Number.isFinite(Number(s.charge)) ? Math.trunc(Number(s.charge)) : parsedSym.charge;
+    const element = s.element || parsedSym.element || "Si";
+    const bIso = Number.isFinite(Number(s.bIso))
+      ? Number(s.bIso)
+      : Number.isFinite(Number(s.uIso))
+        ? Number((s.uIso * EIGHT_PI_SQ).toFixed(4))
+        : 0.5;
+    return {
+      label: s.label || `${element}${i + 1}`,
+      element,
+      charge,
+      x: formatCoordinate(s.frac?.[0] ?? 0),
+      y: formatCoordinate(s.frac?.[1] ?? 0),
+      z: formatCoordinate(s.frac?.[2] ?? 0),
+      occ: Number.isFinite(Number(s.occupancy)) ? Number(s.occupancy) : 1,
+      bIso,
+    };
+  });
   return {
-    title: meta.chemical_name_mineral || meta.chemical_name_common || structure.formula || structure.block || "Custom Structure",
+    title: meta.chemical_name_mineral || meta.chemical_name_common || structure.name || structure.formula || structure.block || "Custom Structure",
     spaceGroupNumber: sg.number,
     spaceGroupHm: sg.hm,
     system: sg.system,
