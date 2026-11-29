@@ -853,9 +853,9 @@ export function createAnalysisWindow({
   return {
     open,
     close,
-    setStructure() {
+    setStructure({ live = false } = {}) {
       stop();
-      clear();
+      if (!live) clear();
       const elements = [...new Set(getStructure()?.atoms.map((a) => a.element))].sort();
       const pairs = [];
       if (controls.pair) controls.pair.replaceChildren(new Option("All atom pairs", "all"));
@@ -1601,13 +1601,13 @@ export function createPowderPanel({
         highlightDetectorPeak();
       }
     },
-    setStructure() {
+    setStructure({ live = false } = {}) {
       detectorPeak = null;
       pendingHkl = null;
       importVersion++;
-      setObserved(null);
+      if (!live) setObserved(null);
       stop();
-      clear();
+      if (!live) clear();
       dirty = true;
       if (active) calculate();
     },

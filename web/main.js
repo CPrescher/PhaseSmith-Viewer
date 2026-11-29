@@ -3565,7 +3565,7 @@ function initialize() {
     d.append(s, b);
     return d;
   }
-  function display(data) {
+  function display(data, { live = false } = {}) {
     // A new file or data block starts clean: queued rebuilds from the
     // previous document are cancelled and appearance overrides forgotten.
     linkDetectorView(null);
@@ -3676,9 +3676,9 @@ function initialize() {
     styleEditor.clear();
     renderSiteTable();
     updateAsymmetricNote();
-    xrdWorkspace.setActive(null);
-    structureAnalysis.setStructure();
-    powderPanel.setStructure();
+    if (!live) xrdWorkspace.setActive(null);
+    structureAnalysis.setStructure({ live });
+    powderPanel.setStructure({ live });
     reflectionExplorer.setStructure();
     diffractionDetector.setStructure();
     structureEditor.syncFromStructure(structure);
@@ -3741,7 +3741,7 @@ function initialize() {
     clearHistoryGesture();
     currentText = task.text;
     currentFilename = task.filename;
-    display(data);
+    display(data, { live: Boolean(task.edit) });
     if (savedEditCam) {
       stopMotion();
       camera.position.copy(savedEditCam.position);

@@ -54,13 +54,27 @@ function createRubberbandTuner({ onLive, onCommit }) {
   track.className = "speed-track";
   track.tabIndex = 0;
   track.setAttribute("role", "slider");
+  track.title = "Hold & drag · farther = faster";
+  for (const [cls, text] of [
+    ["slow-left", "−"],
+    ["slow-right", "+"],
+  ]) {
+    const mark = document.createElement("span");
+    mark.className = `speed-mark ${cls}`;
+    mark.textContent = text;
+    mark.setAttribute("aria-hidden", "true");
+    track.append(mark);
+  }
   const trackHint = document.createElement("span");
-  trackHint.className = "speed-hint";
-  trackHint.textContent = "◀  drag to nudge  ▶";
+  trackHint.className = "speed-caption";
+  trackHint.textContent = "hold & drag";
+  trackHint.setAttribute("aria-hidden", "true");
   const fill = document.createElement("span");
   fill.className = "speed-fill";
+  fill.setAttribute("aria-hidden", "true");
   const knob = document.createElement("span");
   knob.className = "speed-knob";
+  knob.setAttribute("aria-hidden", "true");
   track.append(trackHint, fill, knob);
 
   const done = document.createElement("button");
@@ -227,6 +241,8 @@ export function createStructureEditor({
   let applying = false;
   let internalApply = false;
   let previewTimer = 0;
+  let lastPreviewAt = 0;
+  let previewQueued = false;
 
   const titleInput = $("editor-title");
   const sgInput = $("editor-sg-search");
@@ -248,12 +264,30 @@ export function createStructureEditor({
     gamma: $("editor-gamma"),
   };
 
+  // Throttle (not debounce!) live preview updates so holding & dragging the
+  // rubberband tuner continuously streams 3D + XRD updates while dragging.
   function schedulePreviewCommit() {
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
+    if (applying) {
+      previewQueued = true;
+      return;
+    }
+    const elapsed = performance.now() - lastPreviewAt;
+    if (elapsed >= 80) {
+      clearTimeout(previewTimer);
       previewTimer = 0;
+      lastPreviewAt = performance.now();
       commitModel({ keepCamera: true, preview: true });
-    }, 65);
+    } else if (!previewTimer) {
+      previewTimer = setTimeout(() => {
+        previewTimer = 0;
+        if (applying) {
+          previewQueued = true;
+          return;
+        }
+        lastPreviewAt = performance.now();
+        commitModel({ keepCamera: true, preview: true });
+      }, 80 - elapsed);
+    }
   }
 
   const tuner = createRubberbandTuner({
@@ -261,6 +295,7 @@ export function createStructureEditor({
     onCommit: (label) => {
       clearTimeout(previewTimer);
       previewTimer = 0;
+      previewQueued = false;
       commitModel({ keepCamera: true, label });
     },
   });
@@ -802,6 +837,10 @@ export function createStructureEditor({
           setStatus(errorMsg, true);
         } else {
           setStatus(`${preview ? "Live" : "Applied"} · ${atomCount ?? "?"} atoms in cell`);
+        }
+        if (previewQueued) {
+          previewQueued = false;
+          schedulePreviewCommit();
         }
       },
     });
