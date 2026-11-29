@@ -178,8 +178,6 @@ async def run(browser_type, touch):
     assert rule["counts"] == [3] and rule["polyhedronCount"] == rule["centerCount"] > 0
     assert all(e["faceCount"] == 1 and e["edgeCount"] == 3 and e["volume"] == 0 for e in rule["environments"])
     assert "(planar)" in await carbonate.inner_text()
-    await choose_tool(page, "#mode-sites")
-    assert "(planar)" in await page.locator("#poly-table").inner_text()
     assert not errors, errors
     await browser.close()
     return {"browser": browser_type.name, "touch": touch, "errors": errors}

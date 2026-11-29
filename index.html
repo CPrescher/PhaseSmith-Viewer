@@ -746,32 +746,6 @@
                       >
                     </div>
                     <p id="asym-note" class="note" role="status" hidden></p>
-                    <p class="note" id="shell-summary" aria-live="polite" hidden>Select a site to inspect its periodic neighbors.</p>
-                    <h3 class="table-title">Site coordination</h3>
-                    <div id="shell-controls" hidden>
-                      <label class="ps-well" title="All-ligand cutoff distance in Å"><span class="ps-prefix">Cutoff</span><input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Auto"><span class="ps-unit">Å</span></label>
-                      <label title="Draw the neighbor hull around the visible copy of this site closest to the center of the plotted structure."><input type="checkbox" id="shell-outline" checked> Show coordination shell</label>
-                      <div class="table-scroll"><table class="data-table"><thead><tr><th>Ligand</th><th>Element</th><th>Distance (Å)</th><th>Count</th></tr></thead><tbody id="shell-ligands"></tbody></table></div>
-                    </div>
-                    <h3 class="table-title">Polyhedra</h3>
-                    <div class="table-scroll">
-                      <table id="poly-table" class="data-table">
-                        <caption class="sr-only">
-                          Coordination polyhedra by central site: neighbor count
-                          and physical volume
-                        </caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">Center</th>
-                            <th scope="col">Pair</th>
-                            <th scope="col">CN</th>
-                            <th scope="col">V (Å³)</th>
-                          </tr>
-                        </thead>
-                        <tbody></tbody>
-                      </table>
-                    </div>
-                    <p id="poly-note" class="note"></p>
                   </section>
                   <button
                     id="warnings"

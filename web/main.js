@@ -2467,10 +2467,8 @@ function initialize() {
           const cell = document.createElement("td");
           if (col === 0) {
             cell.dataset.role = "label";
-            cell.title = "Double-click to rename site";
           } else if (col === 1) {
             cell.dataset.role = "el";
-            cell.title = "Double-click to pick element";
             const dot = document.createElement("span");
             dot.className = "site-el-dot";
             dot.style.background = colorFor(s.element);
@@ -2478,7 +2476,6 @@ function initialize() {
             cell.append(dot, document.createTextNode(text));
           } else if (col >= 2 && col <= 4) {
             cell.dataset.axis = ["x", "y", "z"][col - 2];
-            cell.title = `Click to edit or nudge ${cell.dataset.axis}`;
             const m = text.match(/^(.*?\.\d*?)(0+)$/);
             if (m && m[1].length > 2) {
               const trail = document.createElement("span");
@@ -2490,33 +2487,16 @@ function initialize() {
             }
           } else {
             cell.dataset.role = "occ";
-            cell.title = "Double-click to edit occupancy";
             cell.textContent = text;
           }
           if (col === 0) cell.textContent = text;
           row.append(cell);
         });
-        const choose = (event) => {
-          const axisCell = event?.target?.closest?.("[data-axis]");
-          selectSite(highlightedSite === s.label && !axisCell ? null : s.label);
-          structureEditor.selectSiteByLabel(s.label, { focusAxis: axisCell?.dataset.axis ?? null });
+        const choose = () => {
+          selectSite(highlightedSite === s.label ? null : s.label);
+          structureEditor.selectSiteByLabel(s.label);
         };
-        row.onclick = (e) => choose(e);
-        row.ondblclick = (e) => {
-          if (e.target.closest?.('[data-role="el"]')) {
-            structureEditor.openElementPickerByLabel(s.label);
-          } else if (e.target.closest?.('[data-role="label"]')) {
-            structureEditor.selectSiteByLabel(s.label, { focusLabel: true });
-          } else if (e.target.closest?.('[data-role="occ"]')) {
-            structureEditor.selectSiteByLabel(s.label, { focusOcc: true });
-          }
-        };
-        row.onpointerenter = (e) => {
-          if (e.pointerType === "mouse") hoverSite(s.label);
-        };
-        row.onpointerleave = (e) => {
-          if (e.pointerType === "mouse") hoverSite(null);
-        };
+        row.onclick = () => choose();
         row.onkeydown = (e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
@@ -2576,7 +2556,7 @@ function initialize() {
         return row;
       }),
     );
-    $("poly-note").textContent = asymmetric
+    if ($("poly-note")) $("poly-note").textContent = asymmetric
       ? "Pairs are paused in the asymmetric-unit view."
       : groups.size
         ? "Volumes from true neighbor positions; display scale does not change them."
@@ -2619,14 +2599,15 @@ function initialize() {
   }
   function inspectShell(center) {
     inspectedShellCenter = center ?? null;
-    $("shell-controls").hidden = !center;
-    const summary = $("shell-summary"), body = $("shell-ligands");
+    const controls = $("shell-controls"), summary = $("shell-summary"), body = $("shell-ligands");
+    if (!controls || !summary || !body) return;
+    controls.hidden = !center;
     summary.hidden = !center;
     body.replaceChildren();
     if (!center) { summary.textContent = "Select a site to inspect its periodic neighbors."; return; }
     try {
       const input = $("shell-cutoff");
-      if (!input.validity.valid) throw Error("Choose a cutoff from 0.01 to 30 Å.");
+      if (!input || !input.validity.valid) throw Error("Choose a cutoff from 0.01 to 30 Å.");
       const shell = siteShell(structure, center, input.value ? input.valueAsNumber : null);
       const stats = [center.label, "CN " + shell.count];
       if (shell.count) stats.push("Mean " + shell.mean.toFixed(4) + " Å", "Baur D " + shell.distortion.toFixed(4));
@@ -2637,13 +2618,13 @@ function initialize() {
         const row = body.insertRow();
         for (const value of [group.atom.label, group.atom.element, group.distance.toFixed(4), group.count]) row.insertCell().textContent = value;
       }
-      if ($("shell-outline").checked && shell.edges.length && atoms.some(a => a === center)) {
+      if ($("shell-outline")?.checked && shell.edges.length && atoms.some(a => a === center)) {
         const points = shell.edges.flatMap(edge => edge.map(i => new THREE.Vector3(...shell.points[i]).sub(modelCenter)));
         siteGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({color: scenePalette().pick})));
       }
     } catch (error) { summary.textContent = error.message; }
   }
-  for (const id of ["shell-cutoff","shell-outline"]) $(id).onchange = () => { highlightSite(highlightedSite); scheduleSave(); };
+  for (const id of ["shell-cutoff","shell-outline"]) if ($(id)) $(id).onchange = () => { highlightSite(highlightedSite); scheduleSave(); };
   function highlightSite(label) {
     highlightedSite = label;
     dispose(siteGroup);
@@ -3625,8 +3606,8 @@ function initialize() {
     asymmetric = false;
     $("asym-toggle").checked = false;
     highlightedSite = null;
-    $("shell-cutoff").value = "";
-    $("shell-outline").checked = true;
+    if ($("shell-cutoff")) $("shell-cutoff").value = "";
+    if ($("shell-outline")) $("shell-outline").checked = true;
     structure = data;
     radiusControls.setSites(independentSites(), data);
     showSphereSize();
@@ -4683,7 +4664,7 @@ function initialize() {
       },
       asymmetric,
       highlightedSite,
-      shellCutoff: $("shell-cutoff").value, shellOutline: $("shell-outline").checked,
+      shellCutoff: $("shell-cutoff")?.value ?? "", shellOutline: Boolean($("shell-outline")?.checked),
       lattice: latticeTools.exportState(),
       xrd: xrdWorkspace.exportState(),
       powder: powderPanel.exportState(),
@@ -4850,8 +4831,8 @@ function initialize() {
     }
     latticeTools.restoreState(s.lattice, { trusted, external });
     structureAnalysis.restoreState(s.analysis);
-    $("shell-cutoff").value = Number(s.shellCutoff) > 0 && Number(s.shellCutoff) <= 30 ? s.shellCutoff : "";
-    $("shell-outline").checked = s.shellOutline !== false;
+    if ($("shell-cutoff")) $("shell-cutoff").value = Number(s.shellCutoff) > 0 && Number(s.shellCutoff) <= 30 ? s.shellCutoff : "";
+    if ($("shell-outline")) $("shell-outline").checked = s.shellOutline !== false;
     highlightSite(null);
     if (typeof s.highlightedSite === "string" && independentSites().some((x) => x.label === s.highlightedSite))
       highlightSite(s.highlightedSite);

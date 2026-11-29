@@ -31,10 +31,6 @@ async def check(browser, w, h):
     ), pair_volumes
     await choose_tool(page, "#mode-sites", True)
     assert await page.locator("#site-table tbody tr").count() == 6
-    volumes = await page.locator("#poly-table tbody tr").all_inner_texts()
-    assert any("Mg1" in r and "11.787" in r for r in volumes), volumes
-    assert any("Mg2" in r and "12.392" in r for r in volumes), volumes
-    assert any("Si" in r and "2.208" in r for r in volumes), volumes
     await page.locator("#labels-toggle").check()
     await page.locator("#asym-toggle").check()
     await settle(page)

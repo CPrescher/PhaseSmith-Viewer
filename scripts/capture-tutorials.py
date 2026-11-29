@@ -57,12 +57,11 @@ async def main():
         await si.locator('[data-field=polyhedra]').uncheck()
         assert (await state(page))['coordination']['rules'][1]['counts'] == [6]
         await capture(page,'forsterite-magnesium')
-        # Restore both pairs so the inspector includes Si, Mg1 and Mg2.
+        # Restore both pairs so Bonds & polyhedra includes Si, Mg1 and Mg2 volumes.
         await si.locator('[data-field=polyhedra]').check()
+        pair_text = await page.locator('#pair-rules').inner_text()
+        assert all(value in pair_text for value in ('11.787','12.392','2.208')), pair_text
         await page.locator('#mode-sites').click()
-        await page.locator('#poly-table').scroll_into_view_if_needed()
-        table = await page.locator('#poly-table').inner_text()
-        assert all(value in table for value in ('11.787','12.392','2.208')), table
         await capture(page,'forsterite-sites')
         await page.locator('#mode-pairs').click()
         await change(mg.locator('[data-field=cutoff]'),2.15)

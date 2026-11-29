@@ -6717,6 +6717,7 @@ h3.table-title:has(+ #shell-controls[hidden]) {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
 }
 .editor-sites-title {
   display: inline-flex;
@@ -7132,9 +7133,12 @@ h3.table-title:has(+ #shell-controls[hidden]) {
     align-items: start;
     gap: 10px;
   }
+  .editor-sites-workspace > .table-scroll {
+    max-height: min(480px, 58dvh);
+  }
   .editor-site-table {
     --est-cols: 44px minmax(46px, 0.85fr) repeat(3, minmax(48px, 1fr)) 16px;
-    max-height: 340px;
+    max-height: min(480px, 58dvh);
   }
   .est-wide {
     display: none;
