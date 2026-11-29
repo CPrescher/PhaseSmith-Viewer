@@ -674,34 +674,26 @@ canvas {
   color: var(--muted);
   font-size: 13px;
 }
-/* Cutoff field with an always-visible caption inside its box. */
+/* Cutoff field using the unified .ps-well inline-prefix box. */
 .pair-cutoff {
   position: relative;
   margin-left: auto;
-  flex: 0 1 70px;
-  min-width: 56px;
-  display: block;
+  flex: 0 1 94px;
+  min-width: 78px;
 }
 .pair-cutoff .micro {
-  position: absolute;
-  top: 3px;
-  left: 7px;
-  font-size: 10px;
-  letter-spacing: 0.2px;
-  color: var(--muted);
+  position: static;
   pointer-events: none;
   white-space: nowrap;
 }
 .pair-main input[data-field="cutoff"] {
-  width: 100%;
-  padding: 11px 7px 0;
-  font-variant-numeric: tabular-nums; font-feature-settings: var(--numeric-features);
-  text-align: right;
   cursor: pointer;
 }
-.pair-rule.tuning input[data-field="cutoff"] {
+.pair-rule.tuning .pair-cutoff {
   border-color: var(--pair-color);
   box-shadow: 0 0 0 1px var(--pair-color);
+}
+.pair-rule.tuning input[data-field="cutoff"] {
   cursor: text;
 }
 /* Cutoff tuner, opened over the row under the pair's cutoff field. */
@@ -7128,6 +7120,10 @@ label.ps-well:focus-within,
   #analysis-distance-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.ps-well.export-dpi-well {
+  width: 82px;
+  flex: none;
 }
 /* Align Sites .esi-well with .ps-well height & focus ring */
 .esi-well {

@@ -1643,13 +1643,18 @@ function initialize() {
         };
         const dash = make("span", { className: "dash", textContent: "–" });
         dash.setAttribute("aria-hidden", "true");
-        const cutoff = make("label", { className: "pair-cutoff" });
+        const cutoff = make("label", { className: "ps-well pair-cutoff" });
         const cutoffCaption = make("span", {
-          className: "micro",
-          textContent: "cutoff Å",
+          className: "ps-prefix micro",
+          textContent: "cut",
         });
         cutoffCaption.setAttribute("aria-hidden", "true");
-        cutoff.append(cutoffCaption, inputs.cutoff);
+        const cutoffUnit = make("span", {
+          className: "ps-unit",
+          textContent: "Å",
+        });
+        cutoffUnit.setAttribute("aria-hidden", "true");
+        cutoff.append(cutoffCaption, inputs.cutoff, cutoffUnit);
         const main = make("div", { className: "pair-main" });
         main.append(inputs.center, dash, inputs.neighbor, cutoff, remove);
         // Cutoff tuner: opens over the row below the field with a

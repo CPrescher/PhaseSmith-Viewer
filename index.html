@@ -728,7 +728,7 @@
                   </div>
                   <h3 class="table-title">Site coordination</h3>
                   <div id="shell-controls" hidden>
-                    <label>All-ligand cutoff (Å) <input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Automatic"></label>
+                    <label class="ps-well" title="All-ligand cutoff distance in Å"><span class="ps-prefix">Cutoff</span><input id="shell-cutoff" type="number" inputmode="decimal" min="0.01" max="30" step="any" placeholder="Auto"><span class="ps-unit">Å</span></label>
                     <label title="Draw the neighbor hull around the visible copy of this site closest to the center of the plotted structure."><input type="checkbox" id="shell-outline" checked> Show coordination shell</label>
                     <div class="table-scroll"><table class="data-table"><thead><tr><th>Ligand</th><th>Element</th><th>Distance (Å)</th><th>Count</th></tr></thead><tbody id="shell-ligands"></tbody></table></div>
                   </div>
@@ -947,8 +947,8 @@
                     >
                   </div>
                   <div class="export-row" role="group" aria-label="PNG print resolution">
-                    <label class="export-select"
-                      ><span class="tool-caption">DPI</span
+                    <label class="ps-well export-dpi-well"
+                      ><span class="ps-prefix">DPI</span
                       ><input
                         id="export-dpi"
                         class="tool-field export-dpi"
