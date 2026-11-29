@@ -1160,8 +1160,8 @@ export function createPowderPanel({
     const options = settings(),
       structure = getStructure();
     if (!structure) return;
-    if (options.profileModel !== "tch" && options.fwhm > 0 && options.fwhm < 0.005) {
-      if (status) status.textContent = "Use a peak width of at least 0.005°, or 0 for sticks.";
+    if (options.profileModel !== "tch" && options.fwhm > 0 && options.fwhm < 0.0005) {
+      if (status) status.textContent = "Use a peak width of at least 0.0005°, or 0 for sticks.";
       return;
     }
     dirty = false;

@@ -177,7 +177,7 @@ function defaultProfilePoints(min, max, spec) {
     const b = tchParameters(Math.max(0.1, (min + max) / 2), spec).fwhm;
     width = Math.max(0.01, Math.min(a || 0.1, b || 0.1));
   }
-  return Math.min(12000, Math.max(1600, Math.ceil(((max - min) / Math.max(width, 0.005)) * 8) + 1));
+  return Math.min(12000, Math.max(1600, Math.ceil(((max - min) / Math.max(width, 0.0005)) * 8) + 1));
 }
 
 function samplePowderProfile(rows, min, max, profileSpec, points) {
@@ -191,7 +191,7 @@ function samplePowderProfile(rows, min, max, profileSpec, points) {
     const lNorm = 2 / Math.PI;
     for (const row of rows) {
       const { fwhm, eta } = tchParameters(row.twoTheta, profileSpec);
-      const wEff = Math.max(fwhm, 0.005);
+      const wEff = Math.max(fwhm, 0.0005);
       const invW = 1 / wEff;
       const invW2 = invW * invW;
       const cG = (1 - eta) * gNorm * invW;
@@ -210,7 +210,7 @@ function samplePowderProfile(rows, min, max, profileSpec, points) {
     return { y, step };
   }
   const fwhm = profileSpec;
-  inRange(fwhm, 0.005, 2, "Peak width (° 2θ)");
+  inRange(fwhm, 0.0005, 2, "Peak width (° 2θ)");
   const sigma = fwhm / Math.sqrt(8 * Math.log(2));
   for (const row of rows) {
     const lo = Math.max(0, Math.ceil((row.twoTheta - 5 * sigma - min) / step));
