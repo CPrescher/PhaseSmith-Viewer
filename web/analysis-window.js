@@ -19,7 +19,7 @@ const POWDER_DEFAULTS = {
 };
 const POWDER_LIMITS = {
   wavelength: [RADIATION_LIMITS.min, RADIATION_LIMITS.max],
-  twoThetaMin: [0.05, 170],
+  twoThetaMin: [0.01, 170],
   twoThetaMax: [0.05, 170],
   fwhm: [0, 2],
 };
@@ -999,7 +999,7 @@ export function createPowderPanel({
     currentXMode = xAxisSelect?.value || "2theta";
 
   const X_AXIS_UI = {
-    "2theta": { minLabel: "2θ min", maxLabel: "2θ max", unit: "°", min: 0.05, max: 170, digits: 2 },
+    "2theta": { minLabel: "2θ min", maxLabel: "2θ max", unit: "°", min: 0.01, max: 170, digits: 3 },
     q: { minLabel: "Q min", maxLabel: "Q max", unit: "Å⁻¹", min: 0.01, max: 50, digits: 3 },
     d: { minLabel: "d min", maxLabel: "d max", unit: "Å", min: 0.05, max: 200, digits: 3 },
   };
@@ -1007,6 +1007,7 @@ export function createPowderPanel({
   const currentWavelength = () => radiation?.wavelength ?? POWDER_DEFAULTS.wavelength;
   const currentProbe = () => radiation?.probe ?? "xray";
   let lastProbe = currentProbe();
+  let lastWavelength = currentWavelength();
   function readTwoThetaBounds(mode = currentXMode) {
     const lam = currentWavelength();
     const rawMin = Number(controls.twoThetaMin?.value ?? POWDER_DEFAULTS.twoThetaMin);
@@ -1226,18 +1227,29 @@ export function createPowderPanel({
 
   radiation?.subscribe(() => {
     const nextProbe = currentProbe();
+    const nextLambda = currentWavelength();
     if (nextProbe !== lastProbe) {
-      if (currentXMode === "2theta") {
-        if (nextProbe === "electron") {
-          if (controls.twoThetaMin) controls.twoThetaMin.value = "0.2";
-          if (controls.twoThetaMax) controls.twoThetaMax.value = "5";
-          if (controls.fwhm && Math.abs(Number(controls.fwhm.value) - 0.15) < 1e-6) {
-            controls.fwhm.value = "0.02";
-          }
-        } else if (lastProbe === "electron") {
-          if (controls.twoThetaMin) controls.twoThetaMin.value = String(POWDER_DEFAULTS.twoThetaMin);
-          if (controls.twoThetaMax) controls.twoThetaMax.value = String(POWDER_DEFAULTS.twoThetaMax);
-          if (controls.fwhm && Math.abs(Number(controls.fwhm.value) - 0.02) < 1e-6) {
+      if (currentXMode === "2theta" && controls.twoThetaMin && controls.twoThetaMax) {
+        // Preserve physical d-spacing (Q) range across probe switches so
+        // switching X-ray <-> Electron never overflows the reflection limit.
+        const oldMin = Number(controls.twoThetaMin.value);
+        const oldMax = Number(controls.twoThetaMax.value);
+        const convertAngle = (deg, fallback) => {
+          if (!(Number.isFinite(deg) && deg > 0 && lastWavelength > 0)) return fallback;
+          const sinOld = Math.sin((deg * Math.PI) / 360);
+          const sinNew = (sinOld * nextLambda) / lastWavelength;
+          if (!(sinNew > 0 && sinNew < 0.996)) return fallback;
+          return (Math.asin(sinNew) * 360) / Math.PI;
+        };
+        const newMin = Math.max(0.01, Math.min(165, convertAngle(oldMin, nextProbe === "electron" ? 0.08 : POWDER_DEFAULTS.twoThetaMin)));
+        const newMax = Math.max(newMin + 0.05, Math.min(170, convertAngle(oldMax, nextProbe === "electron" ? 1.5 : POWDER_DEFAULTS.twoThetaMax)));
+        const digits = nextProbe === "electron" ? 3 : 2;
+        controls.twoThetaMin.value = String(Number(newMin.toFixed(digits)));
+        controls.twoThetaMax.value = String(Number(newMax.toFixed(digits)));
+        if (controls.fwhm) {
+          if (nextProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.15) < 1e-6) {
+            controls.fwhm.value = "0.005";
+          } else if (lastProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.005) < 1e-6) {
             controls.fwhm.value = String(POWDER_DEFAULTS.fwhm);
           }
         }
@@ -1245,6 +1257,7 @@ export function createPowderPanel({
       zoomRange = null;
       lastProbe = nextProbe;
     }
+    lastWavelength = nextLambda;
     if (active) queue();
     else dirty = true;
   });
@@ -1840,6 +1853,7 @@ export function createPowderPanel({
       }
       syncProfileUI();
       lastProbe = currentProbe();
+      lastWavelength = currentWavelength();
       if (yScaleSelect) yScaleSelect.value = Y_SCALES.includes(state.yScale) ? state.yScale : "linear";
       const nextXAxis = X_AXES.includes(state.xAxis) ? state.xAxis : "2theta";
       if (xAxisSelect) xAxisSelect.value = nextXAxis;

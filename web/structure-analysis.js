@@ -93,7 +93,7 @@ export function powderPattern(
   { wavelength = 1.5406, twoThetaMin = 5, twoThetaMax = 90, probe = "xray" } = {},
 ) {
   inRange(wavelength, 0.005, 10, "Wavelength (Å)");
-  inRange(twoThetaMin, 0.05, 170, "Minimum 2θ (°)");
+  inRange(twoThetaMin, 0.01, 170, "Minimum 2θ (°)");
   inRange(twoThetaMax, 0.05, 170, "Maximum 2θ (°)");
   if (twoThetaMin >= twoThetaMax) throw Error("Maximum 2θ must exceed minimum 2θ.");
   const { atoms, basis, inverse } = analysisCell(structure);
