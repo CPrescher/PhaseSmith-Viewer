@@ -19,6 +19,7 @@ export const MARGIN = 8;
 const MIN_W = 260,
   MIN_H = 88,
   HEAD_H = 48;
+const minWidthFor = (tool) => (tool === "sites" ? 360 : MIN_W);
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 const finite = (v) => typeof v === "number" && Number.isFinite(v);
@@ -458,9 +459,10 @@ export function createToolWindows(options) {
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y;
     const r = drag.r;
+    const minW = Math.min(minWidthFor(drag.tool), drag.bounds.right - drag.bounds.left);
     const next = drag.kind === "move"
       ? clampRect({ ...r, x: r.x + dx, y: r.y + dy }, floatingWorkspace())
-      : resizedRect(r, drag.kind, dx, dy, drag.bounds, MIN_W, MIN_H);
+      : resizedRect(r, drag.kind, dx, dy, drag.bounds, minW, MIN_H);
     drag.next = next;
     place(windows.get(drag.tool).el, next);
   }

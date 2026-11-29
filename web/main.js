@@ -2474,6 +2474,21 @@ function initialize() {
             dot.style.background = colorFor(s.element);
             dot.setAttribute("aria-hidden", "true");
             cell.append(dot, document.createTextNode(text));
+            let q = Number.isFinite(Number(s.charge)) ? Math.trunc(Number(s.charge)) : 0;
+            if (q === 0 && typeof s.typeSymbol === "string") {
+              const cm = s.typeSymbol.match(/(\d*)([+-])$/);
+              if (cm) {
+                const mag = cm[1] ? Number(cm[1]) : 1;
+                q = cm[2] === "+" ? mag : -mag;
+              }
+            }
+            if (q !== 0) {
+              const sup = document.createElement("sup");
+              const sign = q > 0 ? "+" : "−";
+              const mag = Math.abs(q);
+              sup.textContent = mag === 1 ? sign : `${mag}${sign}`;
+              cell.append(sup);
+            }
           } else if (col >= 2 && col <= 4) {
             cell.dataset.axis = ["x", "y", "z"][col - 2];
             const m = text.match(/^(.*?\.\d*?)(0+)$/);

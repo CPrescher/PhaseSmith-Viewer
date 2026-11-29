@@ -386,8 +386,9 @@ export function createStructureEditor({
     model.cell = enforceCellConstraints(model.cell, sg.system);
 
     if (titleInput) titleInput.value = model.title;
+    const displayHm = (model.symops?.length && model.originalSpaceGroupHm) ? model.originalSpaceGroupHm : sg.hm;
     if (sgInput && document.activeElement !== sgInput) {
-      sgInput.value = `${sg.number} · ${formatHmDisplay(sg.hm)}`;
+      sgInput.value = `${sg.number} · ${formatHmDisplay(displayHm)}`;
     }
     if (sgBadge) sgBadge.textContent = sg.system;
 
@@ -460,6 +461,8 @@ export function createStructureEditor({
     if (!model || !sg) return;
     model.spaceGroupNumber = sg.number;
     model.spaceGroupHm = sg.hm;
+    model.originalSpaceGroupHm = null;
+    model.symops = null;
     model.system = sg.system;
     model.cell = enforceCellConstraints(model.cell, sg.system);
     closeSgDropdown();
@@ -702,10 +705,9 @@ export function createStructureEditor({
     elBtn.type = "button";
     elBtn.className = "editor-el-btn esi-el-pill";
     elBtn.style.setProperty("--el", elementColor(site.element));
-    elBtn.title = "Open periodic table to choose element & valid charge";
+    elBtn.title = "Open periodic table to choose element";
     elBtn.setAttribute("aria-label", `Pick element for ${site.label}`);
-    const sup = formatChargeSup(site.charge);
-    elBtn.innerHTML = `<i class="editor-el-dot" style="background:${elementColor(site.element)}"></i><span>${site.element}${sup ? `<sup>${sup}</sup>` : ""}</span><span class="esi-caret" aria-hidden="true">▾</span>`;
+    elBtn.innerHTML = `<i class="editor-el-dot" style="background:${elementColor(site.element)}"></i><span>${site.element}</span><span class="esi-caret" aria-hidden="true">▾</span>`;
     elBtn.addEventListener("click", () => openElementPickerFor(idx));
 
     const labelInput = document.createElement("input");
@@ -745,8 +747,6 @@ export function createStructureEditor({
       if (nextQ === (site.charge ?? 0)) return;
       site.charge = nextQ;
       patchSiteRow(idx);
-      const nextSup = formatChargeSup(nextQ);
-      elBtn.innerHTML = `<i class="editor-el-dot" style="background:${elementColor(site.element)}"></i><span>${site.element}${nextSup ? `<sup>${nextSup}</sup>` : ""}</span><span class="esi-caret" aria-hidden="true">▾</span>`;
       commitModel({ keepCamera: true, label: `Set charge ${formatTypeSymbol(site.element, nextQ)}` });
     });
 

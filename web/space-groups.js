@@ -279,17 +279,31 @@ export function generateCif(model) {
   const sites = Array.isArray(model.sites) ? model.sites : [];
   const useUiso = model.adpMode === "U_iso";
 
+  const hasCustomSymops = Array.isArray(model.symops) && model.symops.length > 0;
+  const hmOut = (hasCustomSymops && model.originalSpaceGroupHm) ? model.originalSpaceGroupHm : sg.hm;
+
   const lines = [
     sanitizeDataBlock(title),
     `_chemical_name_common ${quoteCifString(title)}`,
     `_space_group_IT_number ${sg.number}`,
-    `_space_group_name_H-M_alt '${sg.hm}'`,
+    `_space_group_name_H-M_alt '${hmOut}'`,
     `_cell_length_a ${fmtNum(cell.a, 5)}`,
     `_cell_length_b ${fmtNum(cell.b, 5)}`,
     `_cell_length_c ${fmtNum(cell.c, 5)}`,
     `_cell_angle_alpha ${fmtNum(cell.alpha, 4)}`,
     `_cell_angle_beta ${fmtNum(cell.beta, 4)}`,
     `_cell_angle_gamma ${fmtNum(cell.gamma, 4)}`,
+  ];
+
+  if (hasCustomSymops) {
+    lines.push("", "loop_", "_space_group_symop_operation_xyz");
+    for (const op of model.symops) {
+      const clean = String(op).trim().replace(/^['"]|['"]$/g, "");
+      if (clean) lines.push(`'${clean}'`);
+    }
+  }
+
+  lines.push(
     "",
     "loop_",
     "_atom_site_label",
@@ -299,7 +313,7 @@ export function generateCif(model) {
     "_atom_site_fract_z",
     "_atom_site_occupancy",
     useUiso ? "_atom_site_U_iso_or_equiv" : "_atom_site_B_iso_or_equiv",
-  ];
+  );
 
   for (let i = 0; i < sites.length; i++) {
     const s = sites[i];
@@ -398,6 +412,64 @@ function parseAnisoFromCif(rawCif) {
   return map;
 }
 
+function tokenizeCifLine(line) {
+  const tokens = [];
+  const re = /'([^']*)'|"([^"]*)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null) {
+    tokens.push(m[1] ?? m[2] ?? m[3]);
+  }
+  return tokens;
+}
+
+function parseSymopsFromCif(rawCif) {
+  if (!rawCif) return null;
+  const text = String(rawCif);
+  if (!/(_symmetry_equiv_pos_as_xyz|_space_group_symop_operation_xyz)/i.test(text)) return null;
+  const lines = text.split(/\r?\n/);
+  let inLoop = false;
+  let cols = [];
+  let xyzCol = -1;
+  const ops = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (/^loop_$/i.test(line)) {
+      if (ops.length) break;
+      inLoop = true;
+      cols = [];
+      xyzCol = -1;
+      continue;
+    }
+    if (inLoop && line.startsWith("_")) {
+      const col = line.toLowerCase();
+      cols.push(col);
+      if (col === "_symmetry_equiv_pos_as_xyz" || col === "_space_group_symop_operation_xyz") {
+        xyzCol = cols.length - 1;
+      }
+      continue;
+    }
+    if (inLoop && cols.length) {
+      if (xyzCol < 0) {
+        inLoop = false;
+        continue;
+      }
+      if (/^(data_|save_|stop_|global_|_)/i.test(line)) {
+        break;
+      }
+      const tokens = tokenizeCifLine(line);
+      if (tokens[xyzCol]) ops.push(tokens[xyzCol].trim());
+    }
+  }
+  return ops.length ? ops : null;
+}
+
+function parseSpaceGroupHmFromCif(rawCif) {
+  if (!rawCif) return null;
+  const m = String(rawCif).match(/^\s*(?:_space_group_name_H-M_alt|_symmetry_space_group_name_H-M)\s+(?:'([^']+)'|"([^"]+)"|(\S+))/im);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "").trim() || null : null;
+}
+
 export function extractEditableModel(structure, rawCif = "") {
   if (!structure) return null;
   const meta = structure.metadata ?? {};
@@ -444,10 +516,18 @@ export function extractEditableModel(structure, rawCif = "") {
       aniso: anisoMap.get(label) ?? null,
     };
   });
+  const symops = parseSymopsFromCif(rawCif);
+  const originalSpaceGroupHm =
+    parseSpaceGroupHmFromCif(rawCif) ||
+    meta.space_group_hm ||
+    structure.matchedGroup?.symbol ||
+    null;
   return {
     title: meta.chemical_name_mineral || meta.chemical_name_common || structure.name || structure.formula || structure.block || "Custom Structure",
     spaceGroupNumber: sg.number,
     spaceGroupHm: sg.hm,
+    originalSpaceGroupHm,
+    symops,
     system: sg.system,
     cell,
     sites,
