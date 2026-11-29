@@ -1554,8 +1554,8 @@ function initialize() {
     "pointerdown",
     (e) => {
       pointerPressed = true;
-      const open = document.querySelector(".cutoff-tuner:not([hidden])");
-      if (open && !open.closest(".pair-rule").contains(e.target)) {
+      const open = document.querySelector(".pair-rule .cutoff-tuner:not([hidden])");
+      if (open && !open.closest(".pair-rule")?.contains(e.target)) {
         finishDismiss();
         pendingDismiss = { tuner: open, timer: 0 };
       }

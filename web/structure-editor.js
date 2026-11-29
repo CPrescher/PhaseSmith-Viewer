@@ -2,6 +2,7 @@ import {
   EIGHT_PI_SQ,
   SPACE_GROUPS,
   STRUCTURE_TEMPLATES,
+  availableChargesFor,
   cellConstraints,
   cellVolume,
   enforceCellConstraints,
@@ -18,8 +19,190 @@ import { elementColor } from "./elements.js";
 import { createPeriodicTablePicker } from "./periodic-table.js";
 
 const ELEMENT_RE = /^[A-Z][a-z]?$/;
-const CHARGE_OPTIONS = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 const formatChargeLabel = (q) => (q === 0 ? "0" : q > 0 ? `+${q}` : String(q));
+
+// Rubberband velocity curve matching the bond-cutoff tuner:
+// deadzone near center, ultra-fine cubic ramp for small nudges, faster at edges.
+function rubberbandRate(normOffset, maxRate) {
+  const mag = Math.abs(normOffset);
+  if (mag < 0.08) return 0;
+  const t = Math.min(1, (mag - 0.08) / 0.92);
+  return Math.sign(normOffset) * maxRate * (0.04 * t + 0.96 * t * t * t);
+}
+
+// Reusable rubberband velocity tuner attached to any numeric/coordinate input.
+function createRubberbandTuner({ onLive, onCommit }) {
+  const wrap = document.createElement("div");
+  wrap.className = "cutoff-tuner editor-tuner";
+  wrap.hidden = true;
+
+  const row = document.createElement("div");
+  row.className = "tuner-row";
+  const down = document.createElement("button");
+  down.type = "button";
+  down.className = "step-button";
+  down.textContent = "−";
+  down.title = "Decrease";
+
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "step-button";
+  up.textContent = "+";
+  up.title = "Increase";
+
+  const track = document.createElement("div");
+  track.className = "speed-track";
+  track.tabIndex = 0;
+  track.setAttribute("role", "slider");
+  const trackHint = document.createElement("span");
+  trackHint.className = "speed-hint";
+  trackHint.textContent = "◀  drag to nudge  ▶";
+  const fill = document.createElement("span");
+  fill.className = "speed-fill";
+  const knob = document.createElement("span");
+  knob.className = "speed-knob";
+  track.append(trackHint, fill, knob);
+
+  const done = document.createElement("button");
+  done.type = "button";
+  done.className = "icon-button done-button";
+  done.textContent = "✓";
+  done.title = "Close";
+
+  const labelEl = document.createElement("span");
+  labelEl.className = "editor-tuner-label";
+
+  row.append(down, track, up, done);
+  wrap.append(labelEl, row);
+
+  let active = null; // { title, getValue, setValue, step, quantum, maxRate, min, max, input }
+  let drag = null;
+
+  function showDeflection(px) {
+    track.style.setProperty("--deflect", `${px}px`);
+    fill.style.left = px < 0 ? `calc(50% - ${-px}px)` : "50%";
+    fill.style.width = `${Math.abs(px)}px`;
+    track.classList.toggle("dragging", Boolean(drag));
+  }
+
+  function stopDrag(commit = true) {
+    if (!drag) return;
+    cancelAnimationFrame(drag.frame);
+    if (track.hasPointerCapture?.(drag.pointer)) track.releasePointerCapture(drag.pointer);
+    const changed = drag.changed;
+    drag = null;
+    window.removeEventListener("blur", stopOnBlur);
+    showDeflection(0);
+    if (commit && changed && active) {
+      onCommit(active.title);
+    }
+  }
+  const stopOnBlur = () => stopDrag(true);
+
+  function clampVal(v, cfg) {
+    if (cfg.min !== undefined) v = Math.max(cfg.min, v);
+    if (cfg.max !== undefined) v = Math.min(cfg.max, v);
+    return v;
+  }
+
+  function tick(now) {
+    if (!drag || !active) return;
+    if (!track.isConnected || wrap.hidden) return stopDrag(false);
+    const dt = Math.min((now - drag.last) / 1000, 0.05);
+    drag.last = now;
+    const half = track.clientWidth / 2 || 1;
+    const rate = drag.moved ? rubberbandRate(drag.offset / half, active.maxRate) : 0;
+    if (rate) {
+      drag.carry += rate * dt;
+      const q = active.quantum;
+      let val = active.getValue();
+      let updated = false;
+      while (Math.abs(drag.carry) >= q) {
+        const sign = Math.sign(drag.carry);
+        drag.carry -= sign * q;
+        const next = clampVal(Number((val + sign * q).toFixed(5)), active);
+        if (next === val) {
+          drag.carry = 0;
+          break;
+        }
+        val = next;
+        updated = true;
+      }
+      if (updated) {
+        drag.changed = true;
+        active.setValue(val);
+        onLive();
+      }
+    } else {
+      drag.carry = 0;
+    }
+    drag.frame = requestAnimationFrame(tick);
+  }
+
+  track.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || drag || !active) return;
+    e.preventDefault();
+    track.focus({ preventScroll: true });
+    track.setPointerCapture(e.pointerId);
+    const rect = track.getBoundingClientRect();
+    drag = {
+      pointer: e.pointerId,
+      centre: rect.left + rect.width / 2,
+      startX: e.clientX,
+      offset: 0,
+      moved: false,
+      changed: false,
+      carry: 0,
+      last: performance.now(),
+      frame: 0,
+    };
+    window.addEventListener("blur", stopOnBlur);
+    drag.frame = requestAnimationFrame(tick);
+  });
+  track.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    if (!drag.moved && Math.abs(e.clientX - drag.startX) < 3) return;
+    drag.moved = true;
+    const half = track.clientWidth / 2 || 1;
+    drag.offset = Math.max(-half, Math.min(half, e.clientX - drag.centre));
+    showDeflection(drag.offset);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    track.addEventListener(type, (e) => {
+      if (drag && e.pointerId === drag.pointer) stopDrag(true);
+    });
+  }
+
+  const nudge = (sign) => {
+    if (!active) return;
+    const next = clampVal(Number((active.getValue() + sign * active.step).toFixed(5)), active);
+    active.setValue(next);
+    onCommit(active.title);
+  };
+  down.addEventListener("mousedown", (e) => e.preventDefault());
+  up.addEventListener("mousedown", (e) => e.preventDefault());
+  done.addEventListener("mousedown", (e) => e.preventDefault());
+  down.addEventListener("click", () => nudge(-1));
+  up.addEventListener("click", () => nudge(1));
+  done.addEventListener("click", () => close());
+
+  function open(anchorContainer, cfg) {
+    stopDrag(false);
+    active = cfg;
+    labelEl.textContent = cfg.title;
+    anchorContainer.append(wrap);
+    wrap.hidden = false;
+    showDeflection(0);
+  }
+
+  function close() {
+    stopDrag(true);
+    active = null;
+    wrap.hidden = true;
+  }
+
+  return { el: wrap, open, close, isOpen: () => !wrap.hidden };
+}
 
 export function createStructureEditor({
   getStructure,
@@ -55,6 +238,7 @@ export function createStructureEditor({
   const statusEl = $("editor-status");
   const templateSelect = $("editor-template");
   const exportBtn = $("editor-export-cif");
+  const cellGrid = root.querySelector(".editor-cell-grid");
   const cellFields = {
     a: $("editor-a"),
     b: $("editor-b"),
@@ -63,6 +247,31 @@ export function createStructureEditor({
     beta: $("editor-beta"),
     gamma: $("editor-gamma"),
   };
+
+  function schedulePreviewCommit() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => {
+      previewTimer = 0;
+      commitModel({ keepCamera: true, preview: true });
+    }, 65);
+  }
+
+  const tuner = createRubberbandTuner({
+    onLive: schedulePreviewCommit,
+    onCommit: (label) => {
+      clearTimeout(previewTimer);
+      previewTimer = 0;
+      commitModel({ keepCamera: true, label });
+    },
+  });
+
+  // Dismiss rubberband tuner when clicking outside the tuner and editor inputs
+  document.addEventListener("pointerdown", (e) => {
+    if (!tuner.isOpen()) return;
+    if (tuner.el.contains(e.target)) return;
+    if (e.target.closest?.(".editor-coord-field, .editor-cell-grid label")) return;
+    tuner.close();
+  }, true);
 
   if (templateSelect) {
     templateSelect.replaceChildren(
@@ -78,6 +287,7 @@ export function createStructureEditor({
   }
 
   function switchTab(tab) {
+    tuner.close();
     activeTab = tab;
     for (const btn of root.querySelectorAll(".editor-tabs button[data-editor-tab]")) {
       const active = btn.dataset.editorTab === tab;
@@ -232,16 +442,9 @@ export function createStructureEditor({
     return `${clean}X`;
   }
 
-  function schedulePreviewCommit() {
-    clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => {
-      previewTimer = 0;
-      commitModel({ keepCamera: true, preview: true });
-    }, 65);
-  }
-
   function renderSites() {
     if (!sitesList || !model) return;
+    tuner.close();
     const useUiso = adpMode === "U_iso";
     const adpLabel = useUiso ? "U_iso" : "B_iso";
     const frag = document.createDocumentFragment();
@@ -316,7 +519,7 @@ export function createStructureEditor({
       const elBtn = document.createElement("button");
       elBtn.type = "button";
       elBtn.className = "editor-el-btn";
-      elBtn.title = "Open periodic table to pick element & charge";
+      elBtn.title = "Open periodic table to pick element & valid charge";
       elBtn.setAttribute("aria-label", `Pick element for ${site.label} (currently ${formatTypeSymbol(site.element, site.charge)})`);
       const elDot = document.createElement("i");
       elDot.className = "editor-el-dot";
@@ -331,26 +534,31 @@ export function createStructureEditor({
           onPick: (nextEl, nextCharge) => {
             const oldDefaultPrefix = site.label.startsWith(site.element) && /^\d+$/.test(site.label.slice(site.element.length));
             site.element = nextEl;
-            site.charge = nextCharge;
+            const allowed = availableChargesFor(nextEl);
+            site.charge = allowed.includes(nextCharge) ? nextCharge : 0;
             if (oldDefaultPrefix) site.label = nextLabelFor(nextEl);
             renderSites();
-            commitModel({ keepCamera: true, label: `Set site ${site.label} (${formatTypeSymbol(nextEl, nextCharge)})` });
+            commitModel({ keepCamera: true, label: `Set site ${site.label} (${formatTypeSymbol(nextEl, site.charge)})` });
           },
         });
       });
       elWrap.append(elCaption, elBtn);
 
-      // Oxidation state / charge select
+      // Oxidation state / charge select (strictly filtered to available charges for this element)
       const chWrap = document.createElement("label");
       chWrap.className = "editor-site-field editor-field-charge";
       const chSpan = document.createElement("span");
       chSpan.textContent = "Chg";
       const chSelect = document.createElement("select");
       chSelect.setAttribute("aria-label", `Oxidation charge for ${site.label}`);
-      const curCharge = Math.trunc(Number(site.charge) || 0);
-      const opts = CHARGE_OPTIONS.includes(curCharge) ? CHARGE_OPTIONS : [...CHARGE_OPTIONS, curCharge].sort((a, b) => a - b);
-      chSelect.replaceChildren(...opts.map((q) => new Option(formatChargeLabel(q), String(q))));
+      const allowedCharges = availableChargesFor(site.element);
+      const curCharge = allowedCharges.includes(Math.trunc(Number(site.charge) || 0))
+        ? Math.trunc(Number(site.charge) || 0)
+        : 0;
+      site.charge = curCharge;
+      chSelect.replaceChildren(...allowedCharges.map((q) => new Option(formatChargeLabel(q), String(q))));
       chSelect.value = String(curCharge);
+      chSelect.disabled = allowedCharges.length <= 1;
       chSelect.addEventListener("change", () => {
         const nextQ = Math.trunc(Number(chSelect.value) || 0);
         if (nextQ === (site.charge ?? 0)) return;
@@ -359,18 +567,13 @@ export function createStructureEditor({
       });
       chWrap.append(chSpan, chSelect);
 
-      const adpDisplay = useUiso
-        ? Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5))
-        : Number((site.bIso ?? 0.5).toFixed(4));
-
+      // Row 1: Site identity (Site | El | Chg | Duplicate / Delete)
       const row1 = document.createElement("div");
       row1.className = "editor-site-row1";
       row1.append(
         makeInputField("Site", "label", site.label),
         elWrap,
         chWrap,
-        makeInputField("Occ", "occ", site.occ, { type: "number" }),
-        makeInputField(adpLabel, "adp", adpDisplay, { type: "number" }),
       );
 
       const actions = document.createElement("div");
@@ -384,6 +587,7 @@ export function createStructureEditor({
       dupBtn.addEventListener("click", () => {
         const copy = {
           ...site,
+          aniso: site.aniso ? { ...site.aniso } : null,
           label: nextLabelFor(site.element),
           x: String(Number((((parseFraction(site.x) || 0) + 0.1) % 1).toFixed(4))),
         };
@@ -408,14 +612,12 @@ export function createStructureEditor({
       actions.append(dupBtn, delBtn);
       row1.append(actions);
 
-      // Row 2: x / y / z with paired live sliders (0..1)
+      // Row 2: Fractional coordinates x / y / z (click any field to open rubberband tuner)
       const row2 = document.createElement("div");
       row2.className = "editor-site-row2";
       for (const axis of ["x", "y", "z"]) {
-        const wrap = document.createElement("div");
+        const wrap = document.createElement("label");
         wrap.className = `editor-site-field editor-coord-field editor-field-${axis}`;
-        const head = document.createElement("label");
-        head.className = "editor-coord-top";
         const cap = document.createElement("span");
         cap.textContent = axis;
         const input = document.createElement("input");
@@ -425,18 +627,25 @@ export function createStructureEditor({
         input.spellcheck = false;
         input.autocomplete = "off";
         input.setAttribute("aria-label", `${axis} fractional coordinate for ${site.label}`);
-        head.append(cap, input);
 
-        const slider = document.createElement("input");
-        slider.type = "range";
-        slider.className = "editor-coord-slider";
-        slider.min = "0";
-        slider.max = "1";
-        slider.step = "0.005";
-        slider.setAttribute("aria-label", `Slide ${axis} for ${site.label}`);
-        const numVal = parseFraction(site[axis]);
-        slider.value = String(Number.isFinite(numVal) ? Math.max(0, Math.min(1, ((numVal % 1) + 1) % 1)) : 0);
-
+        const openCoordTuner = () => {
+          tuner.open(card, {
+            title: `${site.label} · ${axis} (rubberband nudge)`,
+            getValue: () => {
+              const v = parseFraction(site[axis]);
+              return Number.isFinite(v) ? v : 0;
+            },
+            setValue: (v) => {
+              site[axis] = String(Number(v.toFixed(4)));
+              input.value = site[axis];
+            },
+            step: 0.01,
+            quantum: 0.001,
+            maxRate: 0.35,
+            input,
+          });
+        };
+        input.addEventListener("focus", openCoordTuner);
         input.addEventListener("change", () => {
           const raw = input.value.trim();
           const parsed = parseFraction(raw);
@@ -447,7 +656,6 @@ export function createStructureEditor({
           }
           if (raw === String(site[axis])) return;
           site[axis] = raw;
-          slider.value = String(Math.max(0, Math.min(1, ((parsed % 1) + 1) % 1)));
           commitModel({ keepCamera: true, label: `Move ${site.label} (${axis})` });
         });
         input.addEventListener("keydown", (e) => {
@@ -456,26 +664,91 @@ export function createStructureEditor({
             input.blur();
           }
         });
-        slider.addEventListener("input", () => {
-          const v = Number(slider.value);
-          site[axis] = String(Number(v.toFixed(3)));
-          input.value = site[axis];
-          schedulePreviewCommit();
-        });
-        slider.addEventListener("change", () => {
-          clearTimeout(previewTimer);
-          previewTimer = 0;
-          const v = Number(slider.value);
-          site[axis] = String(Number(v.toFixed(3)));
-          input.value = site[axis];
-          commitModel({ keepCamera: true, label: `Move ${site.label} (${axis})` });
-        });
-
-        wrap.append(head, slider);
+        wrap.append(cap, input);
         row2.append(wrap);
       }
 
-      card.append(row1, row2);
+      // Row 3: Occupancy, B_iso/U_iso, and Anisotropic U_ij toggle
+      const adpDisplay = useUiso
+        ? Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5))
+        : Number((site.bIso ?? 0.5).toFixed(4));
+      const row3 = document.createElement("div");
+      row3.className = "editor-site-row3";
+      const anisoWrap = document.createElement("div");
+      anisoWrap.className = "editor-site-field editor-field-aniso-btn";
+      const anisoCap = document.createElement("span");
+      anisoCap.textContent = "Aniso";
+      const anisoBtn = document.createElement("button");
+      anisoBtn.type = "button";
+      anisoBtn.className = "secondary editor-aniso-toggle";
+      anisoBtn.setAttribute("aria-pressed", String(Boolean(site.aniso)));
+      anisoBtn.innerHTML = site.aniso ? "U<sub>ij</sub> ✓" : "U<sub>ij</sub>";
+      anisoBtn.title = "Toggle anisotropic displacement tensor (U11, U22, U33, U12, U13, U23)";
+      anisoBtn.addEventListener("click", () => {
+        if (site.aniso) {
+          site.aniso = null;
+        } else {
+          const uIso = Number(((site.bIso ?? 0.5) / EIGHT_PI_SQ).toFixed(5));
+          const diag = uIso > 0 ? uIso : 0.01;
+          site.aniso = { u11: diag, u22: diag, u33: diag, u12: 0, u13: 0, u23: 0 };
+        }
+        renderSites();
+        commitModel({ keepCamera: true, label: `${site.aniso ? "Enable" : "Disable"} anisotropic U_ij (${site.label})` });
+      });
+      anisoWrap.append(anisoCap, anisoBtn);
+
+      row3.append(
+        makeInputField("Occ", "occ", site.occ, { type: "number" }),
+        makeInputField(adpLabel, "adp", adpDisplay, { type: "number" }),
+        anisoWrap,
+      );
+
+      card.append(row1, row2, row3);
+
+      // Optional Row 4: Anisotropic U_ij 6-component grid
+      if (site.aniso) {
+        const anisoGrid = document.createElement("div");
+        anisoGrid.className = "editor-aniso-grid";
+        for (const [k, label] of [
+          ["u11", "U₁₁"], ["u22", "U₂₂"], ["u33", "U₃₃"],
+          ["u12", "U₁₂"], ["u13", "U₁₃"], ["u23", "U₂₃"],
+        ]) {
+          const wrap = document.createElement("label");
+          wrap.className = "editor-site-field editor-field-aniso";
+          const cap = document.createElement("span");
+          cap.textContent = label;
+          const input = document.createElement("input");
+          input.type = "number";
+          input.step = "any";
+          input.inputMode = "decimal";
+          input.value = String(Number((site.aniso[k] ?? 0).toFixed(5)));
+          input.setAttribute("aria-label", `${label} for ${site.label}`);
+          input.addEventListener("change", () => {
+            const v = Number(input.value);
+            if (!Number.isFinite(v)) {
+              input.value = String(site.aniso[k] ?? 0);
+              return;
+            }
+            if ((k === "u11" || k === "u22" || k === "u33") && v <= 0) {
+              setStatus("Diagonal U₁₁, U₂₂, U₃₃ must be positive.", true);
+              input.value = String(site.aniso[k] ?? 0.01);
+              return;
+            }
+            site.aniso[k] = v;
+            commitModel({ keepCamera: true, label: `Edit ${label} (${site.label})` });
+          });
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              input.blur();
+            }
+          });
+          wrap.append(cap, input);
+          anisoGrid.append(wrap);
+        }
+        card.append(anisoGrid);
+      }
+
       frag.append(card);
     });
     sitesList.replaceChildren(frag);
@@ -548,8 +821,28 @@ export function createStructureEditor({
     }
   });
 
+  // Cell parameters: change commit + rubberband tuner on focus!
   for (const [key, input] of Object.entries(cellFields)) {
     if (!input) continue;
+    const isAngle = key.length > 1;
+    input.addEventListener("focus", () => {
+      if (!model || input.disabled || !cellGrid) return;
+      tuner.open(cellGrid.parentElement, {
+        title: `Cell ${key} (${isAngle ? "°" : "Å"})`,
+        getValue: () => Number(model.cell[key]) || (isAngle ? 90 : 5),
+        setValue: (v) => {
+          model.cell[key] = v;
+          model.cell = enforceCellConstraints(model.cell, model.system);
+          renderCell();
+        },
+        step: isAngle ? 0.5 : 0.05,
+        quantum: isAngle ? 0.05 : 0.005,
+        maxRate: isAngle ? 12 : 1.5,
+        min: isAngle ? 15 : 0.5,
+        max: isAngle ? 165 : 200,
+        input,
+      });
+    });
     input.addEventListener("change", () => {
       if (!model) return;
       const val = Number(input.value);
@@ -598,6 +891,7 @@ export function createStructureEditor({
       z,
       occ: 1,
       bIso: 0.5,
+      aniso: null,
     });
     renderSites();
     commitModel({ keepCamera: true, label: `Add site ${label}` });
@@ -613,7 +907,7 @@ export function createStructureEditor({
       spaceGroupHm: sg.hm,
       system: sg.system,
       cell: enforceCellConstraints(tpl.model.cell, sg.system),
-      sites: tpl.model.sites.map((s) => ({ charge: 0, ...s })),
+      sites: tpl.model.sites.map((s) => ({ charge: 0, aniso: null, ...s })),
     };
     renderAll();
     commitModel({ keepCamera: false, label: `New ${tpl.name}` });
@@ -671,7 +965,7 @@ export function createStructureEditor({
 
   function syncFromStructure(structure, { force = false } = {}) {
     if (internalApply && !force) return;
-    const extracted = extractEditableModel(structure);
+    const extracted = extractEditableModel(structure, getRawCif?.() ?? "");
     if (!extracted) return;
     model = extracted;
     if (!force) {

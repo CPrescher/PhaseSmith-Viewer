@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   SPACE_GROUPS,
   STRUCTURE_TEMPLATES,
+  availableChargesFor,
   cellConstraints,
   cellVolume,
   crystalSystemForNumber,
@@ -10,8 +11,11 @@ import {
   extractEditableModel,
   findSpaceGroup,
   formatCoordinate,
+  formatHmDisplay,
+  formatTypeSymbol,
   generateCif,
   parseFraction,
+  parseTypeSymbol,
   searchSpaceGroups,
   spaceGroupByNumber,
 } from "../web/space-groups.js";
@@ -86,4 +90,28 @@ test("generateCif emits valid CIF for every starter template and extractEditable
   assert.equal(extracted.spaceGroupNumber, 221);
   assert.equal(extracted.system, "Cubic");
   assert.equal(extracted.sites.length, 2);
+});
+
+test("availableChargesFor, overbar H-M formatting, and anisotropic U_ij CIF output", () => {
+  assert.deepEqual(availableChargesFor("O"), [-2, 0]);
+  assert.deepEqual(availableChargesFor("Fe"), [0, 2, 3]);
+  assert.deepEqual(availableChargesFor("Ar"), [0]);
+  assert.equal(formatHmDisplay("F m -3 m"), "F m 3\u0304 m");
+  assert.equal(formatHmDisplay("P 63/m m c"), "P 6\u2083/m m c");
+  assert.equal(findSpaceGroup("F m 3\u0304 m")?.number, 225);
+  assert.equal(formatTypeSymbol("Fe", 3), "Fe3+");
+  assert.equal(formatTypeSymbol("O", -2), "O2-");
+  assert.deepEqual(parseTypeSymbol("Fe3+"), { element: "Fe", charge: 3 });
+
+  const cif = generateCif({
+    title: "Aniso Test",
+    spaceGroupNumber: 221,
+    cell: { a: 4, b: 4, c: 4, alpha: 90, beta: 90, gamma: 90 },
+    sites: [
+      { label: "Fe1", element: "Fe", charge: 3, x: "0", y: "0", z: "0", occ: 1, bIso: 0.5, aniso: { u11: 0.01, u22: 0.02, u33: 0.03, u12: 0, u13: 0, u23: 0 } },
+    ],
+  });
+  assert.match(cif, /Fe1 Fe3\+/);
+  assert.match(cif, /_atom_site_aniso_U_11/);
+  assert.match(cif, /Fe1 0\.01 0\.02 0\.03 0 0 0/);
 });

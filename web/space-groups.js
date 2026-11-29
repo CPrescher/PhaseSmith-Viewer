@@ -1,5 +1,33 @@
 // Complete 230 International Tables space groups, crystal-system cell constraints,
 // fractional-coordinate parsing/formatting, CIF generation, and starter templates.
+import { ionicEntries } from "./atom-radii.js";
+
+// Chemically valid common oxidation states for elements not in Shannon's mineral subset.
+const EXTRA_OXIDATION_STATES = {
+  H: [-1, 1],
+  He: [], Ne: [], Ar: [], Kr: [], Xe: [], Rn: [], Og: [],
+  C: [-4, 4], N: [-3, 3, 5],
+  Sc: [3], V: [2, 3, 4, 5], Ga: [3], Ge: [2, 4], As: [-3, 3, 5], Se: [-2, 4, 6],
+  Y: [3], Nb: [5], Mo: [4, 6], Tc: [4, 7], Ru: [3, 4], Rh: [3], Pd: [2, 4], Ag: [1], Cd: [2],
+  In: [3], Sn: [2, 4], Sb: [-3, 3, 5], Te: [-2, 4, 6],
+  La: [3], Ce: [3, 4], Pr: [3, 4], Nd: [3], Pm: [3], Sm: [2, 3], Eu: [2, 3], Gd: [3],
+  Tb: [3, 4], Dy: [3], Ho: [3], Er: [3], Tm: [3], Yb: [2, 3], Lu: [3],
+  Hf: [4], Ta: [5], W: [4, 6], Re: [4, 7], Os: [4], Ir: [3, 4], Pt: [2, 4], Au: [1, 3], Hg: [1, 2],
+  Tl: [1, 3], Pb: [2, 4], Bi: [3, 5],
+  Ac: [3], Th: [4], Pa: [5], U: [4, 6], Np: [4, 5], Pu: [3, 4],
+};
+
+export function availableChargesFor(element) {
+  const el = String(element ?? "").trim();
+  const shannon = ionicEntries(el);
+  const set = new Set([0]);
+  if (shannon.length) {
+    for (const entry of shannon) set.add(entry.charge);
+  } else if (Object.prototype.hasOwnProperty.call(EXTRA_OXIDATION_STATES, el)) {
+    for (const q of EXTRA_OXIDATION_STATES[el]) set.add(q);
+  }
+  return [...set].sort((a, b) => a - b);
+}
 
 export const CRYSTAL_SYSTEMS = [
   "Triclinic",
@@ -288,10 +316,89 @@ export function generateCif(model) {
       `${label} ${typeSym} ${fmtNum(Number.isFinite(x) ? x : 0, 6)} ${fmtNum(Number.isFinite(y) ? y : 0, 6)} ${fmtNum(Number.isFinite(z) ? z : 0, 6)} ${fmtNum(occ, 4)} ${fmtNum(adpVal, useUiso ? 5 : 4)}`,
     );
   }
+
+  const anisoSites = sites
+    .map((s, i) => ({ s, label: (String(s.label ?? "").trim() || `${String(s.element ?? "Si").trim() || "Si"}${i + 1}`).replace(/\s+/g, "_") }))
+    .filter(({ s }) => s.aniso && typeof s.aniso === "object");
+  if (anisoSites.length) {
+    lines.push(
+      "",
+      "loop_",
+      "_atom_site_aniso_label",
+      "_atom_site_aniso_U_11",
+      "_atom_site_aniso_U_22",
+      "_atom_site_aniso_U_33",
+      "_atom_site_aniso_U_12",
+      "_atom_site_aniso_U_13",
+      "_atom_site_aniso_U_23",
+    );
+    for (const { s, label } of anisoSites) {
+      const u = s.aniso;
+      lines.push(
+        `${label} ${fmtNum(u.u11 ?? 0.01, 5)} ${fmtNum(u.u22 ?? 0.01, 5)} ${fmtNum(u.u33 ?? 0.01, 5)} ${fmtNum(u.u12 ?? 0, 5)} ${fmtNum(u.u13 ?? 0, 5)} ${fmtNum(u.u23 ?? 0, 5)}`,
+      );
+    }
+  }
   return lines.join("\n") + "\n";
 }
 
-export function extractEditableModel(structure) {
+function parseAnisoFromCif(rawCif) {
+  const map = new Map();
+  if (!rawCif || !rawCif.includes("_atom_site_aniso_")) return map;
+  const lines = String(rawCif).split(/\r?\n/);
+  let inLoop = false;
+  let cols = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    if (/^loop_$/i.test(line)) {
+      inLoop = true;
+      cols = [];
+      continue;
+    }
+    if (inLoop && line.startsWith("_")) {
+      cols.push(line.toLowerCase());
+      continue;
+    }
+    if (inLoop && cols.length) {
+      const idxLabel = cols.indexOf("_atom_site_aniso_label");
+      const idx11 = cols.indexOf("_atom_site_aniso_u_11");
+      const idx22 = cols.indexOf("_atom_site_aniso_u_22");
+      const idx33 = cols.indexOf("_atom_site_aniso_u_33");
+      const idx12 = cols.indexOf("_atom_site_aniso_u_12");
+      const idx13 = cols.indexOf("_atom_site_aniso_u_13");
+      const idx23 = cols.indexOf("_atom_site_aniso_u_23");
+      if (idxLabel < 0 || idx11 < 0 || idx22 < 0 || idx33 < 0) {
+        inLoop = false;
+        continue;
+      }
+      if (/^(data_|save_|stop_|global_)/i.test(line)) {
+        inLoop = false;
+        continue;
+      }
+      const tokens = line.split(/\s+/);
+      const num = (idx) => {
+        if (idx < 0 || idx >= tokens.length) return 0;
+        const clean = tokens[idx].replace(/\([^)]*\)$/, "");
+        const v = Number(clean);
+        return Number.isFinite(v) ? v : 0;
+      };
+      if (tokens[idxLabel]) {
+        map.set(tokens[idxLabel], {
+          u11: num(idx11),
+          u22: num(idx22),
+          u33: num(idx33),
+          u12: num(idx12),
+          u13: num(idx13),
+          u23: num(idx23),
+        });
+      }
+    }
+  }
+  return map;
+}
+
+export function extractEditableModel(structure, rawCif = "") {
   if (!structure) return null;
   const meta = structure.metadata ?? {};
   const sg =
@@ -309,20 +416,24 @@ export function extractEditableModel(structure) {
     beta: Number(cp?.[4] ?? structure.cell?.beta) || 90,
     gamma: Number(cp?.[5] ?? structure.cell?.gamma) || 90,
   };
+  const anisoMap = parseAnisoFromCif(rawCif);
   const rawSites = Array.isArray(structure.independentSites) && structure.independentSites.length
     ? structure.independentSites
     : structure.atoms ?? [];
   const sites = rawSites.map((s, i) => {
     const parsedSym = parseTypeSymbol(s.typeSymbol || s.element || "Si");
-    const charge = Number.isFinite(Number(s.charge)) ? Math.trunc(Number(s.charge)) : parsedSym.charge;
     const element = s.element || parsedSym.element || "Si";
+    const allowed = availableChargesFor(element);
+    const rawCharge = Number.isFinite(Number(s.charge)) ? Math.trunc(Number(s.charge)) : parsedSym.charge;
+    const charge = allowed.includes(rawCharge) ? rawCharge : 0;
     const bIso = Number.isFinite(Number(s.bIso))
       ? Number(s.bIso)
       : Number.isFinite(Number(s.uIso))
         ? Number((s.uIso * EIGHT_PI_SQ).toFixed(4))
         : 0.5;
+    const label = s.label || `${element}${i + 1}`;
     return {
-      label: s.label || `${element}${i + 1}`,
+      label,
       element,
       charge,
       x: formatCoordinate(s.frac?.[0] ?? 0),
@@ -330,6 +441,7 @@ export function extractEditableModel(structure) {
       z: formatCoordinate(s.frac?.[2] ?? 0),
       occ: Number.isFinite(Number(s.occupancy)) ? Number(s.occupancy) : 1,
       bIso,
+      aniso: anisoMap.get(label) ?? null,
     };
   });
   return {
