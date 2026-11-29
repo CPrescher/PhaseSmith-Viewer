@@ -3,7 +3,9 @@ import { enableTripletSelection, numericKeys } from "./numeric-input.js";
 import { maxScatteringVector } from "./diffraction-engine.js";
 import { circularDetector, rectangularDetector, readPoni, calibratedDetector } from "./detector-geometry.js";
 import { formatMillerIndices, parseMillerIndices, matMul } from "./crystal-math.js";
-import { detectorModel } from "./detector-model.js";
+import { detectorModel, zoneAxisMounting } from "./detector-model.js";
+import { analysisCell } from "./structure-analysis.js";
+import { describeViewDirection } from "./view-direction.js";
 import { drawEwald, drawDetector } from "./detector-views.js";
 import { saveDetectorPNG, saveDetectorSVG } from "./detector-export.js";
 import {
@@ -56,13 +58,104 @@ export function createDetectorWindow({
   const isActive = () => (embedded ? active : Boolean(win?.open));
   const currentWavelength = () =>
     radiation ? radiation.wavelength : Number($("wavelength")?.value ?? 1.5406);
+  const currentProbe = () => radiation?.probe ?? "xray";
+  let edBeta = 0;
+  let edTiltMode = "pad"; // "pad" | "sliders"
+  let savedNonElectronDistance = "100";
+  let savedElectronDistance = "2500";
+  let savedNonElectronMount = null; // { mounting, customMount, spindle, tilt }
+  let restoringState = false;
+  let edVelAlpha = 0,
+    edVelBeta = 0,
+    edRaf = 0,
+    edLastTs = 0;
+  const ED_MAX_RATE = 18; // deg/s at full deflection
+  const edRateFromDeflection = (n) => {
+    const a = Math.abs(n);
+    if (a < 0.05) return 0;
+    const scaled = (a - 0.05) / 0.95;
+    return Math.sign(n) * scaled * scaled * ED_MAX_RATE;
+  };
+  function stopEdTiltLoop() {
+    edVelAlpha = 0;
+    edVelBeta = 0;
+    if (edRaf) {
+      cancelAnimationFrame(edRaf);
+      edRaf = 0;
+    }
+    edLastTs = 0;
+    if ($("ed-rate-alpha")) $("ed-rate-alpha").textContent = "0°/s";
+    if ($("ed-rate-beta")) $("ed-rate-beta").textContent = "0°/s";
+  }
+  function startEdTiltLoop() {
+    if (edRaf || (edVelAlpha === 0 && edVelBeta === 0)) return;
+    edLastTs = performance.now();
+    const tick = (now) => {
+      if (!isActive() || !model || currentProbe() !== "electron" || (edVelAlpha === 0 && edVelBeta === 0)) {
+        stopEdTiltLoop();
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0, (now - edLastTs) / 1000));
+      edLastTs = now;
+      if (dt > 0) {
+        const wrapSigned = (deg) => {
+          const w = ((deg + 180) % 360 + 360) % 360 - 180;
+          return Number(w.toFixed(3));
+        };
+        rock = wrapSigned(signedAngle(rock) + edVelAlpha * dt);
+        edBeta = wrapSigned(edBeta + edVelBeta * dt);
+        model.setTilt(edBeta);
+        message = "";
+        render();
+      }
+      edRaf = requestAnimationFrame(tick);
+    };
+    edRaf = requestAnimationFrame(tick);
+  }
+  const currentTiltLimit = () => 180;
+  const currentExcitationTol = () => {
+    if (currentProbe() !== "electron") return 0;
+    const val = Number($("relrod")?.value ?? 0.02);
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  };
+  function syncEdControls() {
+    const isElectron = currentProbe() === "electron";
+    if (win) win.dataset.probe = currentProbe();
+    const bar = $("ed-bar");
+    if (bar) bar.hidden = !isElectron;
+    const anglesWrap = $("angles");
+    if (anglesWrap) anglesWrap.hidden = isElectron;
+    const edTiltWrap = $("ed-tilt");
+    if (edTiltWrap) edTiltWrap.hidden = !isElectron;
+    const padWrap = $("ed-pad-wrap");
+    const slidersWrap = $("ed-sliders-wrap");
+    if (padWrap) padWrap.hidden = edTiltMode !== "pad";
+    if (slidersWrap) slidersWrap.hidden = edTiltMode !== "sliders";
+    $("ed-mode-pad")?.setAttribute("aria-pressed", String(edTiltMode === "pad"));
+    $("ed-mode-sliders")?.setAttribute("aria-pressed", String(edTiltMode === "sliders"));
+    if (!isElectron) stopEdTiltLoop();
+    const navRow = win.querySelector(".detector-navigation");
+    if (navRow) navRow.hidden = isElectron;
+    const stepBtns = win.querySelector(".detector-step-buttons");
+    if (stepBtns) stepBtns.hidden = isElectron;
+    const animWrap = $("animate")?.closest("label");
+    if (animWrap) animWrap.hidden = isElectron;
+    const ringWrap = $("ring")?.closest("label");
+    if (ringWrap) ringWrap.hidden = isElectron;
+    const relrodOut = $("relrod-value");
+    if (relrodOut) {
+      const tol = Number($("relrod")?.value ?? 0.02);
+      relrodOut.textContent = tol > 0 ? `${tol.toFixed(3)} Å⁻¹` : "Exact";
+    }
+  }
+  let lastDetectorProbe = currentProbe();
   function syncRadiationNote() {
     const note = $("radiation-note");
     if (!note) return;
     const wl = Number(currentWavelength().toFixed(6));
     note.textContent = radiation?.locked
       ? `Wavelength λ = ${wl} Å (locked by PONI calibration)`
-      : `Wavelength λ = ${wl} Å (set in the XRD radiation bar)`;
+      : `Wavelength λ = ${wl} Å (set in the Diffraction radiation bar)`;
   }
   let panel = null,
     pendingCalibration = null,
@@ -109,9 +202,41 @@ export function createDetectorWindow({
         select,
       );
   }
+  function currentZoneAxisText() {
+    if (!model) return "";
+    const struct = getStructure();
+    if (!struct) return "";
+    try {
+      const rot = model.orientation(rock, azimuth);
+      const res = describeViewDirection(analysisCell(struct).basis, rot[0]);
+      if (!res.approximate) return `[${formatMillerIndices(res.components)}]`;
+      const norm = res.components;
+      const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+      for (let n = 1; n <= 6; n++) {
+        const cand = norm.map((v) => Math.round(v * n));
+        if (cand.every((v) => v === 0) || cand.some((v) => Math.abs(v) > 9)) continue;
+        if (cand.every((v, i) => Math.abs(v / n - norm[i]) <= 0.015)) {
+          const d = cand.reduce((g, v) => gcd(g, Math.abs(v)), 0) || 1;
+          return `≈ [${formatMillerIndices(cand.map((v) => v / d || 0))}]`;
+        }
+      }
+      const fmtDec = (v) => {
+        const r = Number(v.toFixed(2));
+        if (Object.is(r, -0) || r === 0) return "0";
+        return r < 0 ? [...String(-r)].map((ch) => (ch === "." ? "." : ch + "\u0305")).join("") : String(r);
+      };
+      return `≈ [${norm.map(fmtDec).join(" ")}]`;
+    } catch {
+      return "";
+    }
+  }
   function redrawDetector() {
-    if (model) drawDetector($("image"), model.detector, spots, chosen, $("ring").checked, select,
-      { distance: model.distance, wavelength: model.wavelength });
+    if (model)
+      drawDetector($("image"), model.detector, spots, chosen, currentProbe() !== "electron" && $("ring").checked, select, {
+        distance: model.distance,
+        wavelength: model.wavelength,
+        zoneAxis: currentProbe() === "electron" ? currentZoneAxisText() : "",
+      });
   }
   for (const button of win.querySelectorAll("[data-detector-view]")) {
     button.onclick = () => {
@@ -186,6 +311,7 @@ export function createDetectorWindow({
   function deactivate() {
     active = false;
     stopStep();
+    stopEdTiltLoop();
     if ($("options")?.open) $("options").close();
     closedRotation = model && $("link")?.checked ? getMainRotation() : null;
     onMainView(null, true);
@@ -230,20 +356,29 @@ export function createDetectorWindow({
     redrawDetector();
   }
   function render(prefer = null, snapped = false) {
+    const isElectron = currentProbe() === "electron";
     spots = model.spots(rock, azimuth);
     const signed = signedAngle(rock);
     $("omega").value = signed;
     $("set-angle").value = Number(signed.toFixed(6));
-    $("azimuth").value = azimuth;
+    const secondAngle = isElectron ? edBeta : azimuth;
+    $("azimuth").value = secondAngle;
     $("omega-value").textContent = signed.toFixed(2) + "°";
     $("omega").setAttribute("aria-valuetext", signed.toFixed(2) + " degrees");
-    $("azimuth-value").textContent = azimuth.toFixed(2) + "°";
-    $("azimuth").setAttribute("aria-valuetext", azimuth.toFixed(2) + " degrees");
+    $("azimuth-value").textContent = secondAngle.toFixed(2) + "°";
+    $("azimuth").setAttribute("aria-valuetext", secondAngle.toFixed(2) + " degrees");
+    if (isElectron) {
+      const alphaEl = $("ed-alpha");
+      if (alphaEl && document.activeElement !== alphaEl) alphaEl.value = signed.toFixed(2);
+      const betaEl = $("ed-beta");
+      if (betaEl && document.activeElement !== betaEl) betaEl.value = edBeta.toFixed(2);
+    }
     $("spots").replaceChildren(
       ...spots.map(({ point: p }) => new Option("(" + formatMillerIndices(p.hkl) + ")", p.hkl.join(" "))),
     );
     $("spots").disabled = !spots.length;
-    const selected = spots.find((s) => s.point === prefer) ?? spots[0] ?? null;
+    const selected =
+      spots.find((s) => s.point === prefer) ?? (model.excitationTol > 0 ? null : spots[0] ?? null);
     $("status").textContent =
       message ||
       (spots.length
@@ -272,6 +407,7 @@ export function createDetectorWindow({
     $("panel-field").hidden = !panel;
   }
   function configure(hkl, mount = customMount || panel ? 0 : undefined) {
+    syncEdControls();
     adoptModel(
       detectorModel(
         getStructure(),
@@ -282,6 +418,8 @@ export function createDetectorWindow({
         mounting,
         spindle,
         geometry(),
+        currentProbe(),
+        currentExcitationTol(),
       ),
     );
   }
@@ -301,11 +439,15 @@ export function createDetectorWindow({
     );
     $("view-caption").textContent = panel
       ? "File pixels · column right, row down · first center (0, 0)"
+      : currentProbe() === "electron"
+      ? "Viewed from sample toward detector · Drag to tilt α / β"
       : "Viewed from sample toward detector";
     $("axis-caption").textContent =
-      "+ω axis · " +
-      ((Math.acos(Math.max(-1, Math.min(1, model.axis[0]))) * 180) / Math.PI).toFixed(1) +
-      "° to beam";
+      currentProbe() === "electron"
+        ? "Double-tilt +α (Z) & +β (Y)"
+        : "+ω axis · " +
+          ((Math.acos(Math.max(-1, Math.min(1, model.axis[0]))) * 180) / Math.PI).toFixed(1) +
+          "° to beam";
     $("save").disabled = $("save-svg").disabled = false;
     $("save-error").textContent = "";
     tracked = model.requested;
@@ -318,22 +460,32 @@ export function createDetectorWindow({
     const coverage = limits
       ? "Full rotation · " + limits.map((n, i) => "max |" + "hkl"[i] + "| = " + n).join(", ")
       : "No allowed reflections reach this detector in the scan";
+    const limitNote = model.resolutionCapped && model.dMin
+      ? ` (capped at d ≥ ${model.dMin.toFixed(2)} Å)`
+      : model.probe !== "neutron" && model.gMax > 2 * maxScatteringVector
+      ? " (form-factor limit)"
+      : "";
     $("scope").textContent = model.searchOnly
       ? "Single-reflection search. Increase the wavelength or detector distance to scan the full detector."
       : coverage +
         " · 2θ coverage to " +
         model.maxAngle.toFixed(1) +
         "°" +
-        (model.gMax > 2 * maxScatteringVector ? " (X-ray form-factor limit)" : "") +
+        limitNote +
         " · mounting tilt " +
         model.tilt.toFixed(1) +
         "°. Point area follows log-scaled PhaseSmith |F|² (100% = strongest in this search).";
-    const marks = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    marks.setAttribute(
-      "d",
-      model.stops.map((e) => "M" + (signedAngle(e.angle) + 180).toFixed(3) + " 0v5").join(""),
-    );
-    $("crossings").replaceChildren(marks);
+    const crossingsEl = $("crossings");
+    if (model.excitationTol > 0) {
+      crossingsEl.replaceChildren();
+    } else {
+      const marks = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      marks.setAttribute(
+        "d",
+        model.stops.map((e) => "M" + (signedAngle(e.angle) + 180).toFixed(3) + " 0v5").join(""),
+      );
+      crossingsEl.replaceChildren(marks);
+    }
     updateWedge();
     $("prev").disabled = $("next").disabled = !model.stops.length;
   }
@@ -507,8 +659,27 @@ export function createDetectorWindow({
         align(true);
       } else if (!model) {
         dirty = false;
-        configure(null);
-        next();
+        if (currentProbe() === "electron") {
+          const distEl = $("distance");
+          if (!panel && distEl && Number(distEl.value) < 500) {
+            savedNonElectronDistance = distEl.value || "100";
+            distEl.value = savedElectronDistance;
+          }
+          const struct = getStructure();
+          if (struct) {
+            const uvw = parseMillerIndices($("zone")?.value || "1 0 0");
+            mounting = zoneAxisMounting(analysisCell(struct).basis, uvw);
+            customMount = true;
+            rock = 0;
+            azimuth = 0;
+            edBeta = 0;
+          }
+          configure(null, 0);
+          render();
+        } else {
+          configure(null);
+          next();
+        }
       } else if (dirty) {
         dirty = false;
         configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
@@ -528,13 +699,60 @@ export function createDetectorWindow({
   }
   radiation?.subscribe(() => {
     syncRadiationNote();
-    if (lockingPoni) return;
+    syncEdControls();
+    const nextProbe = currentProbe();
+    let switchedToElectron = false;
+    if (!panel && !restoringState && nextProbe !== lastDetectorProbe) {
+      const distEl = $("distance");
+      if (distEl) {
+        if (nextProbe === "electron") {
+          if (Number(distEl.value) > 0) savedNonElectronDistance = distEl.value;
+          distEl.value = savedElectronDistance;
+        } else if (lastDetectorProbe === "electron") {
+          if (Number(distEl.value) > 0) savedElectronDistance = distEl.value;
+          distEl.value = savedNonElectronDistance;
+        }
+      }
+      switchedToElectron = nextProbe === "electron";
+      if (switchedToElectron) {
+        savedNonElectronMount = {
+          mounting: mounting.map((r) => [...r]),
+          customMount,
+          spindle: [...spindle],
+          tilt: model?.tilt ?? 0,
+        };
+      } else if (lastDetectorProbe === "electron" && savedNonElectronMount) {
+        mounting = savedNonElectronMount.mounting.map((r) => [...r]);
+        customMount = savedNonElectronMount.customMount;
+        spindle = [...savedNonElectronMount.spindle];
+      }
+      lastDetectorProbe = nextProbe;
+    }
+    if (lockingPoni || restoringState) return;
     if (isActive() && model) {
       safely(() => {
-        configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
+        if (switchedToElectron) {
+          const struct = getStructure();
+          if (struct) {
+            const uvw = parseMillerIndices($("zone")?.value || "1 0 0");
+            mounting = zoneAxisMounting(analysisCell(struct).basis, uvw);
+            customMount = true;
+            rock = 0;
+            azimuth = 0;
+            edBeta = 0;
+          }
+          configure(null, 0);
+        } else if (nextProbe === "electron") {
+          configure(null, edBeta);
+        } else {
+          const restoredTilt = savedNonElectronMount?.tilt ?? 0;
+          savedNonElectronMount = null;
+          edBeta = 0;
+          configure(model?.requested?.hkl ?? null, restoredTilt);
+        }
         tracked = null;
         message = "";
-        render(chosen?.point);
+        render(switchedToElectron || nextProbe === "electron" ? null : chosen?.point);
       });
     } else if (model) {
       dirty = true;
@@ -616,7 +834,16 @@ export function createDetectorWindow({
   let lastSliderAngle = null;
   function scrubTo(raw) {
     safely(() => {
-      const tolerance = Math.min(8, (360 * 4) / Math.max(1, slider.clientWidth - 16));
+      if (model.excitationTol > 0) {
+        lastSliderAngle = raw;
+        tracked = null;
+        message = "";
+        rock = raw;
+        render();
+        return;
+      }
+      const limit = currentTiltLimit();
+      const tolerance = Math.min(8, (2 * limit * 4) / Math.max(1, slider.clientWidth - 16));
       const event = model.scrub(lastSliderAngle ?? rock, raw, tolerance);
       lastSliderAngle = raw;
       tracked = null;
@@ -629,7 +856,9 @@ export function createDetectorWindow({
   // touch browsers whose native range track has different end padding.
   function pointerAngle(e) {
     const rect = slider.getBoundingClientRect();
-    return -180 + 360 * Math.max(0, Math.min(1, (e.clientX - rect.left - 8) / Math.max(1, rect.width - 16)));
+    const limit = currentTiltLimit();
+    const t = Math.max(0, Math.min(1, (e.clientX - rect.left - 8) / Math.max(1, rect.width - 16)));
+    return -limit + 2 * limit * t;
   }
   slider.onpointerdown = (e) => {
     if (e.button !== 0 || !e.isPrimary) return;
@@ -647,13 +876,14 @@ export function createDetectorWindow({
   };
   slider.oninput = () => scrubTo(Number(slider.value));
   $("omega").onkeydown = (e) => {
+    const limit = currentTiltLimit();
     if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       safely(() => {
         lastSliderAngle = null;
         tracked = null;
         message = "";
-        rock = e.key === "Home" ? -180 : 180;
+        rock = e.key === "Home" ? -limit : limit;
         render();
       });
       return;
@@ -661,10 +891,26 @@ export function createDetectorWindow({
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault();
     lastSliderAngle = null;
-    safely(() => next(e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 1, true), false);
+    const dir = e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : 1;
+    if (model?.excitationTol > 0) {
+      safely(() => {
+        rock = Math.max(-limit, Math.min(limit, Number((signedAngle(rock) + dir * 0.1).toFixed(2))));
+        message = "";
+        render();
+      });
+      return;
+    }
+    safely(() => next(dir, true), false);
   };
   $("azimuth").oninput = () =>
     safely(() => {
+      if (currentProbe() === "electron") {
+        edBeta = Number($("azimuth").value);
+        model.setTilt(edBeta);
+        message = "";
+        render();
+        return;
+      }
       azimuth = Number($("azimuth").value);
       if (model.detector.project) updateCrossings();
       message = "";
@@ -740,6 +986,8 @@ export function createDetectorWindow({
         nextMount,
         nextAxis,
         geometry(),
+        currentProbe(),
+        currentExcitationTol(),
       );
       mounting = nextMount;
       spindle = nextAxis;
@@ -777,6 +1025,8 @@ export function createDetectorWindow({
       mounting,
       spindle,
       detector,
+      currentProbe(),
+      currentExcitationTol(),
     );
     if (!panel)
       previousGeometry = {
@@ -876,6 +1126,233 @@ export function createDetectorWindow({
     $("point-scale").value = $("point-size").value + "%";
     redrawSphere();
   };
+  function alignZoneAxis(text) {
+    safely(() => {
+      const struct = getStructure();
+      if (!struct) return;
+      const uvw = parseMillerIndices(text);
+      if ($("zone")) $("zone").value = uvw.join(" ");
+      mounting = zoneAxisMounting(analysisCell(struct).basis, uvw);
+      customMount = true;
+      rock = 0;
+      azimuth = 0;
+      edBeta = 0;
+      configure(null, 0);
+      tracked = null;
+      message = `Beam aligned along zone axis [${uvw.join(" ")}]`;
+      render();
+    });
+  }
+  $("ed-mode-pad")?.addEventListener("click", () => {
+    stopEdTiltLoop();
+    edTiltMode = "pad";
+    syncEdControls();
+  });
+  $("ed-mode-sliders")?.addEventListener("click", () => {
+    stopEdTiltLoop();
+    edTiltMode = "sliders";
+    syncEdControls();
+  });
+  $("ed-zero")?.addEventListener("click", () => {
+    stopEdTiltLoop();
+    if (!model) return;
+    safely(() => {
+      rock = 0;
+      edBeta = 0;
+      model.setTilt(0);
+      message = "";
+      render();
+    });
+  });
+  const commitEdNumeric = () => {
+    if (!model || currentProbe() !== "electron") return;
+    safely(() => {
+      const a = Number($("ed-alpha")?.value);
+      const b = Number($("ed-beta")?.value);
+      if (Number.isFinite(a)) rock = Math.max(-180, Math.min(180, a));
+      if (Number.isFinite(b)) {
+        edBeta = Math.max(-180, Math.min(180, b));
+        model.setTilt(edBeta);
+      }
+      message = "";
+      render();
+    });
+  };
+  $("ed-alpha")?.addEventListener("change", commitEdNumeric);
+  $("ed-beta")?.addEventListener("change", commitEdNumeric);
+
+  // 2D spring-return TEM joystick pad
+  const edPad = $("ed-pad");
+  const edPuck = $("ed-puck");
+  if (edPad && edPuck) {
+    const maxR = 42;
+    const setPuck = (dx, dy) => {
+      edPuck.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+    };
+    const updatePad = (e) => {
+      const rect = edPad.getBoundingClientRect();
+      let dx = e.clientX - (rect.left + rect.width / 2);
+      let dy = e.clientY - (rect.top + rect.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      setPuck(dx, dy);
+      edVelAlpha = edRateFromDeflection(dx / maxR);
+      edVelBeta = edRateFromDeflection(-dy / maxR);
+      if (edVelAlpha || edVelBeta) startEdTiltLoop();
+      else stopEdTiltLoop();
+    };
+    const releasePad = () => {
+      edPad.classList.remove("dragging");
+      setPuck(0, 0);
+      stopEdTiltLoop();
+    };
+    edPad.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      e.preventDefault();
+      edPad.focus({ preventScroll: true });
+      edPad.setPointerCapture(e.pointerId);
+      edPad.classList.add("dragging");
+      updatePad(e);
+    });
+    edPad.addEventListener("pointermove", (e) => {
+      if (edPad.hasPointerCapture(e.pointerId)) updatePad(e);
+    });
+    edPad.addEventListener("pointerup", releasePad);
+    edPad.addEventListener("pointercancel", releasePad);
+    edPad.addEventListener("lostpointercapture", releasePad);
+    edPad.addEventListener("keydown", (e) => {
+      if (!model || currentProbe() !== "electron") return;
+      const step = e.shiftKey ? 1 : 0.1;
+      const wrapSigned = (deg) => {
+        const w = ((deg + 180) % 360 + 360) % 360 - 180;
+        return Number(w.toFixed(3));
+      };
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        safely(() => {
+          rock = wrapSigned(signedAngle(rock) + (e.key === "ArrowRight" ? step : -step));
+          message = "";
+          render();
+        });
+      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        safely(() => {
+          edBeta = wrapSigned(edBeta + (e.key === "ArrowUp" ? step : -step));
+          model.setTilt(edBeta);
+          message = "";
+          render();
+        });
+      }
+    });
+  }
+
+  // Two 1D spring-return sliders
+  const wireSpringSlider = (sliderId, outId, axisKey) => {
+    const el = $(sliderId);
+    const out = $(outId);
+    if (!el) return;
+    const release = () => {
+      el.value = "0";
+      if (axisKey === "alpha") edVelAlpha = 0;
+      else edVelBeta = 0;
+      if (out) out.textContent = "0°/s";
+      if (edVelAlpha === 0 && edVelBeta === 0) stopEdTiltLoop();
+    };
+    el.addEventListener("input", () => {
+      const rate = edRateFromDeflection(Number(el.value));
+      if (axisKey === "alpha") edVelAlpha = rate;
+      else edVelBeta = rate;
+      if (out) out.textContent = `${rate >= 0 && rate > 0.05 ? "+" : ""}${rate.toFixed(1)}°/s`;
+      if (edVelAlpha || edVelBeta) startEdTiltLoop();
+      else stopEdTiltLoop();
+    });
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("blur", release);
+  };
+  wireSpringSlider("ed-spring-alpha", "ed-rate-alpha", "alpha");
+  wireSpringSlider("ed-spring-beta", "ed-rate-beta", "beta");
+
+  // Direct drag-to-tilt on the 2D Detector canvas in Electron mode
+  const detectorSvg = $("image");
+  if (detectorSvg) {
+    let imgDrag = null;
+    let suppressImgClick = false;
+    const wrapSigned = (deg) => {
+      const w = ((deg + 180) % 360 + 360) % 360 - 180;
+      return Number(w.toFixed(3));
+    };
+    detectorSvg.addEventListener("pointerdown", (e) => {
+      if (currentProbe() !== "electron" || !model || e.button !== 0 || !e.isPrimary) return;
+      imgDrag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        rock: signedAngle(rock),
+        beta: edBeta,
+        moved: false,
+      };
+    });
+    detectorSvg.addEventListener("pointermove", (e) => {
+      if (!imgDrag || e.pointerId !== imgDrag.id) return;
+      const dx = e.clientX - imgDrag.x;
+      const dy = e.clientY - imgDrag.y;
+      if (!imgDrag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!imgDrag.moved) {
+        imgDrag.moved = true;
+        detectorSvg.setPointerCapture?.(e.pointerId);
+        detectorSvg.style.cursor = "grabbing";
+      }
+      const degPerPx = 0.04;
+      rock = wrapSigned(imgDrag.rock - dx * degPerPx);
+      edBeta = wrapSigned(imgDrag.beta + dy * degPerPx);
+      model.setTilt(edBeta);
+      message = "";
+      render();
+    });
+    const endImgDrag = (e) => {
+      if (!imgDrag || e.pointerId !== imgDrag.id) return;
+      if (imgDrag.moved) {
+        suppressImgClick = true;
+        setTimeout(() => { suppressImgClick = false; }, 0);
+        if (detectorSvg.hasPointerCapture?.(e.pointerId)) detectorSvg.releasePointerCapture(e.pointerId);
+      }
+      detectorSvg.style.cursor = "";
+      imgDrag = null;
+    };
+    detectorSvg.addEventListener("pointerup", endImgDrag);
+    detectorSvg.addEventListener("pointercancel", endImgDrag);
+    detectorSvg.addEventListener(
+      "click",
+      (e) => {
+        if (suppressImgClick) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+      true,
+    );
+  }
+  $("zone-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    alignZoneAxis($("zone")?.value || "1 0 0");
+  });
+  document.querySelectorAll("#detector-ed-bar [data-zone]").forEach((btn) => {
+    btn.addEventListener("click", () => alignZoneAxis(btn.dataset.zone));
+  });
+  $("relrod")?.addEventListener("input", () => {
+    syncEdControls();
+    if (!model || !isActive()) return;
+    safely(() => {
+      model.setExcitationTol(currentExcitationTol());
+      message = "";
+      render(chosen?.point);
+    });
+  });
+  syncEdControls();
   $("ring").onchange = redrawDetector;
   $("save").onclick = async () => {
     $("save-error").textContent = "";
@@ -924,12 +1401,26 @@ export function createDetectorWindow({
         diameter:$("diameter").value, width:$("width").value, height:$("height").value,
         camera:{...sphereCamera.view}, ring:$("ring").checked, link:Boolean($("link")?.checked),
         pointSize:$("point-size").value, animate:$("animate").checked,
-        wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value};
+        wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value,
+        edBeta, edTiltMode, zone:$("zone")?.value ?? "1 0 0", relrod:$("relrod")?.value ?? "0.02",
+        savedElectronDistance, savedNonElectronDistance};
     },
     restoreState(state) {
+      restoringState = true;
+      try {
       if (isActive()) close();
       stopStep();
+      stopEdTiltLoop();
       resetMountForm();
+      savedNonElectronMount = null;
+      lastDetectorProbe = currentProbe();
+      edBeta = Number.isFinite(state?.edBeta) ? state.edBeta : 0;
+      edTiltMode = state?.edTiltMode === "sliders" ? "sliders" : "pad";
+      if (typeof state?.savedElectronDistance === "string") savedElectronDistance = state.savedElectronDistance;
+      if (typeof state?.savedNonElectronDistance === "string") savedNonElectronDistance = state.savedNonElectronDistance;
+      if ($("zone") && typeof state?.zone === "string") $("zone").value = state.zone;
+      if ($("relrod") && state?.relrod != null) $("relrod").value = String(state.relrod);
+      syncEdControls();
       closedRotation = null;
       model = activeCalibration = pendingCalibration = panel = null;
       calibrationVersion++;
@@ -990,6 +1481,9 @@ export function createDetectorWindow({
         tracked = activeSpots.find(s => s.point.hkl.join() === state.tracked?.join())?.point ?? model.requested;
         render(selectedSpot?.point);
       });
+      } finally {
+        restoringState = false;
+      }
     },
     beginSpecimenDrag() {
       snapRemainder = null;

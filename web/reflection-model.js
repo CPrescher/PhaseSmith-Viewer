@@ -1,14 +1,14 @@
 import { structureFactors } from "./diffraction-engine.js";
 import { analysisCell } from "./structure-analysis.js";
 
-export function reflection(structure, hkl, wavelength = 1.5406) {
+export function reflection(structure, hkl, wavelength = 1.5406, probe = "xray") {
   if (hkl.length !== 3 || !hkl.every(Number.isSafeInteger) || hkl.every(v => v === 0))
     throw Error("Enter three integer Miller indices, with at least one nonzero value.");
   if (!Number.isFinite(wavelength) || wavelength <= 0) throw Error("Enter a positive wavelength in Å.");
   const { atoms, basis, inverse } = analysisCell(structure);
   const g = [0, 1, 2].map(i => inverse[0][i] * hkl[0] + inverse[1][i] * hkl[1] + inverse[2][i] * hkl[2]);
   const length = Math.hypot(...g);
-  const result = structureFactors({ basis, atoms }, [hkl], { detail: true });
+  const result = structureFactors({ basis, atoms }, [hkl], { detail: true, probe });
   const d = result.d;
   let re = 0, im = 0, scale = 0;
   const contributions = atoms.map((atom, index) => {
@@ -26,7 +26,7 @@ export function reflection(structure, hkl, wavelength = 1.5406) {
   });
   const sinTheta = wavelength / (2 * d);
   return {
-    atoms: contributions, groups: phaseGroups(contributions), basis, hkl: [...hkl], order: hkl.reduce(gcd, 0), wavelength, d, normal: g.map(v => v / length),
+    atoms: contributions, groups: phaseGroups(contributions), basis, hkl: [...hkl], order: hkl.reduce(gcd, 0), wavelength, probe, d, normal: g.map(v => v / length),
     theta: sinTheta <= 1 + 1e-12 ? Math.asin(Math.min(1, sinTheta)) : null,
     re: result.re, im: result.im, f2: result.f2, scale,
   };

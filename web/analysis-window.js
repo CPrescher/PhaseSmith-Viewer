@@ -9,11 +9,18 @@ import { RADIATION_LIMITS } from "./radiation.js";
 
 const DIST_DEFAULTS = { rMin: 0, rMax: 6, tolerance: 0.001, pair: "all" };
 const DIST_LIMITS = { rMin: [0, 30], rMax: [0.1, 30], tolerance: [0.00001, 0.1] };
-const POWDER_DEFAULTS = { wavelength: 1.5406, twoThetaMin: 5, twoThetaMax: 90, fwhm: 0.15 };
+const POWDER_DEFAULTS = {
+  wavelength: 1.5406,
+  twoThetaMin: 5,
+  twoThetaMax: 90,
+  fwhm: 0.15,
+  profileModel: "gaussian",
+  tch: { u: 0.01, v: -0.005, w: 0.015, x: 0.02, y: 0.02 },
+};
 const POWDER_LIMITS = {
   wavelength: [RADIATION_LIMITS.min, RADIATION_LIMITS.max],
-  twoThetaMin: [0.1, 170],
-  twoThetaMax: [0.1, 170],
+  twoThetaMin: [0.05, 170],
+  twoThetaMax: [0.05, 170],
   fwhm: [0, 2],
 };
 const ns = "http://www.w3.org/2000/svg";
@@ -937,6 +944,43 @@ export function createPowderPanel({
     twoThetaMax: $("powder-twoThetaMax"),
     fwhm: $("powder-fwhm"),
   };
+  const fwhmWrap = $("powder-fwhm-wrap");
+  const profileModelSelect = $("powder-profile-model");
+  const tchFields = $("powder-tch-fields");
+  const tchControls = {
+    u: $("powder-tch-u"),
+    v: $("powder-tch-v"),
+    w: $("powder-tch-w"),
+    x: $("powder-tch-x"),
+    y: $("powder-tch-y"),
+  };
+  function syncProfileUI() {
+    const isTch = profileModelSelect?.value === "tch";
+    if (fwhmWrap) fwhmWrap.hidden = isTch;
+    if (tchFields) tchFields.hidden = !isTch;
+  }
+  function currentProfileSpec() {
+    if (profileModelSelect?.value === "tch") {
+      const read = (k) => {
+        const val = Number(tchControls[k]?.value);
+        return Number.isFinite(val) ? val : POWDER_DEFAULTS.tch[k];
+      };
+      return {
+        model: "tch",
+        u: read("u"),
+        v: read("v"),
+        w: Math.max(0, read("w")),
+        x: Math.max(0, read("x")),
+        y: Math.max(0, read("y")),
+      };
+    }
+    return Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm);
+  }
+  function profileCacheKey(spec) {
+    if (typeof spec === "number") return `g:${spec}`;
+    return `tch:${spec.u},${spec.v},${spec.w},${spec.x},${spec.y}`;
+  }
+  syncProfileUI();
 
   let active = false,
     dirty = true,
@@ -955,12 +999,14 @@ export function createPowderPanel({
     currentXMode = xAxisSelect?.value || "2theta";
 
   const X_AXIS_UI = {
-    "2theta": { minLabel: "2θ min", maxLabel: "2θ max", unit: "°", min: 0.1, max: 170, digits: 2 },
+    "2theta": { minLabel: "2θ min", maxLabel: "2θ max", unit: "°", min: 0.05, max: 170, digits: 2 },
     q: { minLabel: "Q min", maxLabel: "Q max", unit: "Å⁻¹", min: 0.01, max: 50, digits: 3 },
     d: { minLabel: "d min", maxLabel: "d max", unit: "Å", min: 0.05, max: 200, digits: 3 },
   };
 
   const currentWavelength = () => radiation?.wavelength ?? POWDER_DEFAULTS.wavelength;
+  const currentProbe = () => radiation?.probe ?? "xray";
+  let lastProbe = currentProbe();
   function readTwoThetaBounds(mode = currentXMode) {
     const lam = currentWavelength();
     const rawMin = Number(controls.twoThetaMin?.value ?? POWDER_DEFAULTS.twoThetaMin);
@@ -1009,11 +1055,15 @@ export function createPowderPanel({
   }
   const settings = () => {
     const [twoThetaMin, twoThetaMax] = readTwoThetaBounds(currentXMode);
+    const spec = currentProfileSpec();
     return {
       wavelength: currentWavelength(),
+      probe: currentProbe(),
       twoThetaMin,
       twoThetaMax,
       fwhm: Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm),
+      profileModel: profileModelSelect?.value === "tch" ? "tch" : "gaussian",
+      tch: typeof spec === "object" ? { u: spec.u, v: spec.v, w: spec.w, x: spec.x, y: spec.y } : { ...POWDER_DEFAULTS.tch },
     };
   };
 
@@ -1110,8 +1160,8 @@ export function createPowderPanel({
     const options = settings(),
       structure = getStructure();
     if (!structure) return;
-    if (options.fwhm > 0 && options.fwhm < 0.01) {
-      if (status) status.textContent = "Use a peak width of at least 0.01°, or 0 for sticks.";
+    if (options.profileModel !== "tch" && options.fwhm > 0 && options.fwhm < 0.005) {
+      if (status) status.textContent = "Use a peak width of at least 0.005°, or 0 for sticks.";
       return;
     }
     dirty = false;
@@ -1175,6 +1225,26 @@ export function createPowderPanel({
   }
 
   radiation?.subscribe(() => {
+    const nextProbe = currentProbe();
+    if (nextProbe !== lastProbe) {
+      if (currentXMode === "2theta") {
+        if (nextProbe === "electron") {
+          if (controls.twoThetaMin) controls.twoThetaMin.value = "0.2";
+          if (controls.twoThetaMax) controls.twoThetaMax.value = "5";
+          if (controls.fwhm && Math.abs(Number(controls.fwhm.value) - 0.15) < 1e-6) {
+            controls.fwhm.value = "0.02";
+          }
+        } else if (lastProbe === "electron") {
+          if (controls.twoThetaMin) controls.twoThetaMin.value = String(POWDER_DEFAULTS.twoThetaMin);
+          if (controls.twoThetaMax) controls.twoThetaMax.value = String(POWDER_DEFAULTS.twoThetaMax);
+          if (controls.fwhm && Math.abs(Number(controls.fwhm.value) - 0.02) < 1e-6) {
+            controls.fwhm.value = String(POWDER_DEFAULTS.fwhm);
+          }
+        }
+      }
+      zoomRange = null;
+      lastProbe = nextProbe;
+    }
     if (active) queue();
     else dirty = true;
   });
@@ -1182,7 +1252,29 @@ export function createPowderPanel({
     event.preventDefault();
     calculate();
   });
-  form?.addEventListener("input", queue);
+  form?.addEventListener("input", (event) => {
+    const target = event.target;
+    if (target === profileModelSelect) return;
+    if (
+      target === tchControls.u ||
+      target === tchControls.v ||
+      target === tchControls.w ||
+      target === tchControls.x ||
+      target === tchControls.y
+    ) {
+      profilePeakCache = null;
+      if (result) draw();
+      onChange();
+      return;
+    }
+    queue();
+  });
+  profileModelSelect?.addEventListener("change", () => {
+    syncProfileUI();
+    profilePeakCache = null;
+    if (result) draw();
+    onChange();
+  });
 
   const svg = (tag, attrs, text) => {
     const el = document.createElementNS(ns, tag);
@@ -1366,22 +1458,25 @@ export function createPowderPanel({
       return el;
     };
 
-    const fwhm = Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm);
-    if (fwhm > 0) {
-      if (!profilePeakCache || profilePeakCache.result !== result || profilePeakCache.fwhm !== fwhm) {
+    const profileSpec = currentProfileSpec();
+    const hasBroadening = typeof profileSpec === "object" || profileSpec > 0;
+    if (hasBroadening) {
+      const key = profileCacheKey(profileSpec);
+      if (!profilePeakCache || profilePeakCache.result !== result || profilePeakCache.key !== key) {
         profilePeakCache = {
           result,
-          fwhm,
-          peak: powderProfilePeak(result.rows, result.twoThetaMin, result.twoThetaMax, fwhm),
+          key,
+          peak: powderProfilePeak(result.rows, result.twoThetaMin, result.twoThetaMax, profileSpec),
         };
       }
       const a = fromXCoord(viewMin, xMode, lambda),
         b = fromXCoord(viewMax, xMode, lambda);
-      const from = Math.max(result.twoThetaMin, Math.min(a, b) - 3 * fwhm),
-        to = Math.min(result.twoThetaMax, Math.max(a, b) + 3 * fwhm);
+      const pad = typeof profileSpec === "object" ? 2.5 : 3 * profileSpec;
+      const from = Math.max(result.twoThetaMin, Math.min(a, b) - pad),
+        to = Math.min(result.twoThetaMax, Math.max(a, b) + pad);
       const profile =
         to > from
-          ? powderProfile(result.rows, from, to, fwhm, undefined, profilePeakCache.peak)
+          ? powderProfile(result.rows, from, to, profileSpec, undefined, profilePeakCache.peak)
               .map(([tt, v]) => [toXCoord(tt, xMode, lambda), v])
               .filter(([v]) => Number.isFinite(v))
               .sort((p, q) => p[0] - q[0])
@@ -1405,7 +1500,7 @@ export function createPowderPanel({
         x2: pos,
         y1: base.toFixed(2),
         y2: y(row.intensity).toFixed(2),
-        class: `analysis-stick${selected === index ? " selected" : ""}${fwhm > 0 ? " subdued" : ""}`,
+        class: `analysis-stick${selected === index ? " selected" : ""}${hasBroadening ? " subdued" : ""}`,
         "data-index": index,
       });
       add(line, "title", {}, description(row));
@@ -1710,6 +1805,16 @@ export function createPowderPanel({
         if (controls[key] && Number.isFinite(state[key]) && state[key] >= min && state[key] <= max)
           controls[key].value = String(state[key]);
       }
+      if (profileModelSelect) {
+        profileModelSelect.value = state.profileModel === "tch" ? "tch" : "gaussian";
+      }
+      const tch = state.tch && typeof state.tch === "object" ? state.tch : POWDER_DEFAULTS.tch;
+      for (const key of ["u", "v", "w", "x", "y"]) {
+        const val = Number.isFinite(tch[key]) ? tch[key] : POWDER_DEFAULTS.tch[key];
+        if (tchControls[key]) tchControls[key].value = String(val);
+      }
+      syncProfileUI();
+      lastProbe = currentProbe();
       if (yScaleSelect) yScaleSelect.value = Y_SCALES.includes(state.yScale) ? state.yScale : "linear";
       const nextXAxis = X_AXES.includes(state.xAxis) ? state.xAxis : "2theta";
       if (xAxisSelect) xAxisSelect.value = nextXAxis;

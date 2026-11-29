@@ -75,9 +75,18 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
     1,
     Math.min((width / 2 - 8) / (1 + Math.abs(home.right[0])), (height / 2 - 8) / (1 + Math.abs(home.up[0]))),
   );
-  const radius = fittedRadius * view.zoom,
-    k = 1 / model.wavelength;
-  const map = (v) => project(v).map((a, i) => origin[i] + (a * radius) / k);
+  const k = 1 / model.wavelength;
+  const maxPointLen = model.points.reduce((m, p) => Math.max(m, p.length || 0), 0);
+  const gSpan = Math.max(0.4, maxPointLen || model.factorLimit || 1);
+  // For standard X-ray/Neutron wavelengths, scale to fit the Ewald sphere (radius = k).
+  // For short wavelengths (e.g. Electron Diffraction where k ≫ |g|), scale to fit the
+  // reciprocal lattice so the points stay legible and the Ewald sphere appears as a
+  // gently curved surface passing through O.
+  const largeSphere = k > gSpan * 1.6;
+  const scaleInvA = largeSphere ? gSpan * 1.15 : k;
+  const pxPerInvA = (fittedRadius * view.zoom) / scaleInvA;
+  const radius = k * pxPerInvA;
+  const map = (v) => project(v).map((a, i) => origin[i] + a * pxPerInvA);
   const center = map([-k, 0, 0]);
   const svg = root;
   const defs = element(svg, "defs", {});
@@ -109,10 +118,12 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
     element(ball, "stop", { offset: 0.43, "stop-color": color });
     element(ball, "stop", { offset: 1, "stop-color": "color-mix(in srgb, " + color + " 48%, black)" });
   }
-  const [back, front] = gridPaths(project, depth, center, radius);
   circle(svg, center, radius, "sphere");
-  element(svg, "path", { d: back, class: "sphere-grid far" });
-  element(svg, "path", { d: front, class: "sphere-grid near" });
+  if (radius <= Math.max(width, height) * 3) {
+    const [back, front] = gridPaths(project, depth, center, radius);
+    element(svg, "path", { d: back, class: "sphere-grid far" });
+    element(svg, "path", { d: front, class: "sphere-grid near" });
+  }
   const rotate = (v) => labVector(v, model.tilt, rock, azimuth, model.axis);
   const locate = (p) => map(rotate(p.g));
   const highlighted = new Set([...spots.map((s) => s.point), tracked]);
@@ -167,7 +178,7 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
   };
   for (const spot of spots)
     if (spot.point !== tracked) drawCrossing(spot, locate(spot.point), "crossing");
-  if (tracked?.intensity > 0) {
+  if (tracked?.intensity > 0 && !(model.excitationTol > 0)) {
     const onSphere = model.onSphere(tracked, rock);
     const p = locate(tracked);
     arrow(svg, origin, p, "reciprocal");
@@ -191,21 +202,33 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
   circle(svg, center, 2.5, "sphere-center");
   label(svg, center[0] - 12, center[1] + 13, alongBeam ? "C/O" : "C");
 
-  // A lab-frame spindle and its right-handed sweep, seen by the same camera.
+  // A lab-frame spindle (or TEM double-tilt α / β axes) and right-handed sweep, seen by the same camera.
+  const isElectron = model.probe === "electron";
   const spindle = labVector(model.axis, 0, 0, azimuth);
   const glyph = element(root, "g", { class: "spindle-key" });
   const base = [width - 45, 37];
   const tip = (v, length) => project(v).map((d, i) => base[i] + length * d);
-  const u = unitAxis(cross3(spindle, Math.abs(spindle[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]));
-  const v = cross3(spindle, u);
-  const arc = Array.from({ length: 23 }, (_, i) => {
-    const t = -1.2 + i * 0.15;
-    return tip(
-      u.map((a, j) => a * Math.cos(t) + v[j] * Math.sin(t)),
-      13,
-    );
-  });
-  const axisTip = tip(spindle, 26);
+  const drawAxisGlyph = (axisVec, axisLabel, cls, len = 26) => {
+    const u = unitAxis(cross3(axisVec, Math.abs(axisVec[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0]));
+    const v = cross3(axisVec, u);
+    const arc = Array.from({ length: 23 }, (_, i) => {
+      const t = -1.2 + i * 0.15;
+      return tip(
+        u.map((a, j) => a * Math.cos(t) + v[j] * Math.sin(t)),
+        11,
+      );
+    });
+    const aTip = tip(axisVec, len);
+    if (Math.hypot(...project(axisVec)) > 0.12) {
+      arrow(glyph, base, aTip, cls);
+      label(glyph, aTip[0] + 3, aTip[1] - 3, axisLabel, `${cls}-label`);
+    } else {
+      const sym = depth(axisVec) > 0 ? "⊙" : "⊗";
+      label(glyph, base[0] - 16, base[1] + 15, `${sym} ${axisLabel}`, `${cls}-label`);
+    }
+    element(glyph, "polyline", { points: arc.join(" "), class: cls });
+    arrow(glyph, arc.at(-2), arc.at(-1), cls);
+  };
   if (Math.hypot(...project([1, 0, 0])) > 0.12) {
     const beamTip = tip([1, 0, 0], 29);
     arrow(glyph, base, beamTip, "incident");
@@ -213,11 +236,11 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
   } else {
     label(glyph, base[0] - 9, base[1] + 12, depth([1, 0, 0]) > 0 ? "⊙ kᵢ" : "⊗ kᵢ", "incident-label");
   }
-  if (Math.hypot(...project(spindle)) > 0.12) arrow(glyph, base, axisTip, "spindle");
-  else label(glyph, base[0] - 4, base[1] + 3, depth(spindle) > 0 ? "⊙" : "⊗", "spindle-label");
-  element(glyph, "polyline", { points: arc.join(" "), class: "spindle" });
-  arrow(glyph, arc.at(-2), arc.at(-1), "spindle");
-  label(glyph, axisTip[0] + 3, axisTip[1] - 3, "+ω", "spindle-label");
+  drawAxisGlyph(spindle, isElectron ? "+α" : "+ω", "spindle", 26);
+  if (isElectron) {
+    const betaAxis = labVector([0, 1, 0], 0, rock, azimuth, model.axis);
+    drawAxisGlyph(betaAxis, "+β", "spindle", 22);
+  }
 
   // The direct unit cell uses the same mounting, spindle angle, and beam spin.
   const fractions = Array.from({ length: 8 }, (_, n) => [0, 1, 2].map((i) => (n >> i) & 1));
@@ -315,12 +338,12 @@ function inferGeometry(detector, spots, chosen, options) {
 }
 
 function referenceAngles(maxTwoThetaDeg) {
-  if (!(maxTwoThetaDeg > 4)) return [];
+  if (!(maxTwoThetaDeg > 0.2)) return [];
   const cap = Math.min(maxTwoThetaDeg * 0.96, 85);
-  const steps = [5, 10, 15, 20, 30, 45];
+  const steps = [0.25, 0.5, 1, 2, 5, 10, 15, 20, 30, 45];
   const step = steps.find((s) => Math.floor(cap / s) <= 4) ?? 45;
   const angles = [];
-  for (let a = step; a <= cap; a += step) angles.push(a);
+  for (let a = step; a <= cap + 1e-9; a += step) angles.push(Number(a.toFixed(4)));
   return angles;
 }
 
@@ -571,7 +594,103 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
       return `2θ ${twoThetaDeg.toFixed(1)}°${dPart} · ${coords}`;
     };
   }
+  // In dense TEM/SAED patterns, show two shortest non-collinear reciprocal basis
+  // vectors (g1, g2) from the direct beam so the reciprocal-space orientation is
+  // immediately readable.
+  const isSaed = spots.some((s) => s.excitationWeight != null);
+  if (isSaed && spots.length >= 2) {
+    const withVec = spots
+      .map((s) => {
+        const p = spotPosition(s);
+        const dx = p[0] - cx,
+          dy = p[1] - cy;
+        const dist = Math.hypot(dx, dy);
+        return { spot: s, p, dx, dy, dist };
+      })
+      .filter((item) => item.dist > 6)
+      .sort(
+        (a, b) =>
+          a.spot.point.length - b.spot.point.length ||
+          (a.spot.excitationError ?? 0) - (b.spot.excitationError ?? 0) ||
+          b.dx - a.dx ||
+          a.dy - b.dy,
+      );
+    if (withVec.length >= 2) {
+      // Pick shortest vector preferring +y (left/right) or upper-right quadrant
+      const minLen = withVec[0].spot.point.length;
+      const shortest = withVec.filter((v) => v.spot.point.length <= minLen * 1.02);
+      const b1 =
+        shortest.find((v) => v.dx >= -1 && v.dy <= 1) ??
+        shortest.find((v) => v.dx >= 0) ??
+        shortest[0];
+      const u1x = b1.dx / b1.dist,
+        u1y = b1.dy / b1.dist;
+      const nonCollinear = withVec.filter((v) => {
+        if (v === b1) return false;
+        const ux = v.dx / v.dist,
+          uy = v.dy / v.dist;
+        return Math.abs(u1x * uy - u1y * ux) > 0.35;
+      });
+      const b2 =
+        nonCollinear.find((v) => v.spot.point.length <= nonCollinear[0].spot.point.length * 1.02 && v.dy < 0) ??
+        nonCollinear[0];
+      const maxSpotDist = withVec.reduce((m, v) => Math.max(m, v.dist), 20);
+      const labelDist = Math.min(Math.min(width, height) * 0.44, maxSpotDist + 14);
+      const basisGroup = element(svg, "g", { class: "detector-saed-basis", "aria-hidden": "true" });
+      basisGroup.style.pointerEvents = "none";
+      for (const item of [b1, b2].filter(Boolean)) {
+        const ux = item.dx / item.dist,
+          uy = item.dy / item.dist;
+        // Subtle guide ray extending out past the spot cluster to the direction label
+        const ray = element(basisGroup, "line", {
+          x1: cx.toFixed(1),
+          y1: cy.toFixed(1),
+          x2: (cx + ux * (labelDist - 6)).toFixed(1),
+          y2: (cy + uy * (labelDist - 6)).toFixed(1),
+        });
+        ray.style.stroke = "var(--accent)";
+        ray.style.strokeWidth = "0.9";
+        ray.style.strokeDasharray = "2 3";
+        ray.style.opacity = "0.45";
+        const tipX = item.p[0] - ux * 3.5,
+          tipY = item.p[1] - uy * 3.5;
+        const shaft = element(basisGroup, "line", {
+          x1: cx.toFixed(1),
+          y1: cy.toFixed(1),
+          x2: tipX.toFixed(1),
+          y2: tipY.toFixed(1),
+        });
+        shaft.style.stroke = "var(--accent)";
+        shaft.style.strokeWidth = "1.4";
+        shaft.style.opacity = "0.85";
+        const px = -uy,
+          py = ux;
+        const head = element(basisGroup, "polygon", {
+          points: `${item.p[0].toFixed(1)},${item.p[1].toFixed(1)} ${(tipX - ux * 3.8 + px * 2.2).toFixed(1)},${(tipY - uy * 3.8 + py * 2.2).toFixed(1)} ${(tipX - ux * 3.8 - px * 2.2).toFixed(1)},${(tipY - uy * 3.8 - py * 2.2).toFixed(1)}`,
+        });
+        head.style.fill = "var(--accent)";
+        head.style.opacity = "0.9";
+        const lx = cx + ux * labelDist,
+          ly = cy + uy * labelDist + 3;
+        const lbl = label(
+          basisGroup,
+          Math.max(24, Math.min(width - 24, lx)),
+          Math.max(14, Math.min(height - 26, ly)),
+          "(" + formatMillerIndices(item.spot.point.hkl) + ")",
+          "detector-basis-label",
+        );
+        lbl.setAttribute("text-anchor", ux > 0.35 ? "start" : ux < -0.35 ? "end" : "middle");
+        lbl.style.fontSize = "9.5px";
+        lbl.style.fontWeight = "600";
+        lbl.style.fill = "var(--accent)";
+        lbl.style.stroke = "var(--panel)";
+        lbl.style.strokeWidth = "2.6px";
+        lbl.style.paintOrder = "stroke";
+      }
+    }
+  }
   // Paint the selected spot last so its outline stays visible in dense patterns.
+  const dense = isSaed || spots.length > 20;
   for (const spot of [...spots.filter((s) => s !== chosen), ...(chosen ? [chosen] : [])]) {
     const p = spotPosition(spot);
     const hit = element(svg, "g", {
@@ -581,8 +700,14 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
       "aria-label": "Select (" + spot.point.hkl.join(" ") + ")",
       "aria-pressed": String(spot === chosen),
     });
-    circle(hit, p, 9, "hit-target");
-    circle(hit, p, spotRadius(spot.point, 2.2, 6), spot === chosen ? "active-spot" : "crossing");
+    circle(hit, p, dense ? 5.5 : 9, "hit-target");
+    const weight = spot.excitationWeight;
+    const baseR = spotRadius(spot.point, dense ? 1.0 : 2.2, dense ? 3.1 : 6);
+    const r = weight != null && spot !== chosen ? baseR * (0.48 + 0.52 * weight) : baseR;
+    const dot = circle(hit, p, r, spot === chosen ? "active-spot" : "crossing");
+    if (weight != null && spot !== chosen) {
+      dot.style.opacity = (0.32 + 0.68 * weight).toFixed(2);
+    }
     if (spot === chosen) {
       const rightSide = p[0] > cx;
       const text = label(
@@ -602,6 +727,24 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
         svg.querySelector('[aria-pressed="true"]')?.focus();
       }
     };
+  }
+  if (options.zoneAxis) {
+    const zg = element(svg, "g", { class: "detector-zone-badge", "aria-hidden": "true" });
+    zg.style.pointerEvents = "none";
+    const zText = `Zone ${options.zoneAxis}`;
+    const zW = Math.max(76, zText.length * 6.2 + 12);
+    const zX = Math.max(6, width - zW - 6);
+    const zY = height - 25;
+    const zBg = element(zg, "rect", { x: zX, y: zY, width: zW, height: 20, rx: 4 });
+    zBg.style.fill = "var(--field)";
+    zBg.style.fillOpacity = "0.86";
+    zBg.style.stroke = "var(--line)";
+    zBg.style.strokeWidth = "0.8";
+    const zLbl = label(zg, zX + zW / 2, zY + 13.5, zText);
+    zLbl.setAttribute("text-anchor", "middle");
+    zLbl.style.fontSize = "10px";
+    zLbl.style.fontWeight = "600";
+    zLbl.style.fill = "var(--text)";
   }
   if (showLegend) drawIntensityLegend(svg, width, height);
   if (showHover && hoverInfo) {

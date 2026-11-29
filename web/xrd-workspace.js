@@ -1,7 +1,7 @@
 // Combined floating, 8-edge-resizable XRD workspace (Powder / Reflection / Detector)
 // with shared radiation bar and active (hkl) handoff.
 import { formatMillerIndices } from "./crystal-math.js";
-import { keV } from "./radiation.js";
+import { formatRadiationEnergy, presetsForProbe } from "./radiation.js";
 import { attachEdgeResizers, bringToFront, focusLauncher, setSettingsInFront } from "./floating-dialog.js";
 
 export const XRD_TABS = Object.freeze(["powder", "reflection", "detector"]);
@@ -22,9 +22,11 @@ export function createXrdWorkspace({
   const root = $("xrd-workspace");
   const head = $("xrd-head");
   const closeBtn = $("xrd-close");
+  const helpEl = $("xrd-help");
   const opener = $("mode-diffraction");
   const tabEls = Object.fromEntries(XRD_TABS.map((name) => [name, $(`xrd-tab-${name}`)]));
   const panelEls = Object.fromEntries(XRD_TABS.map((name) => [name, $(`xrd-panel-${name}`)]));
+  const probeEl = $("radiation-probe");
   const presetEl = $("radiation-preset");
   const wavelengthEl = $("radiation-wavelength");
   const energyEl = $("radiation-energy");
@@ -172,15 +174,36 @@ export function createXrdWorkspace({
   });
 
   // ---- Shared Radiation bar -----------------------------------------------
+  let renderedPresetProbe = null;
+  function syncPresetOptions(probe) {
+    if (!presetEl || renderedPresetProbe === probe) return;
+    renderedPresetProbe = probe;
+    const presets = presetsForProbe(probe);
+    const digits = probe === "electron" ? 5 : 4;
+    presetEl.replaceChildren();
+    for (const entry of presets) {
+      const opt = document.createElement("option");
+      opt.value = entry.id;
+      opt.textContent = `${entry.label} · ${entry.wavelength.toFixed(digits)} Å`;
+      presetEl.append(opt);
+    }
+    const custom = document.createElement("option");
+    custom.value = "custom";
+    custom.textContent = "Custom";
+    presetEl.append(custom);
+  }
   function syncRadiationUI({ force = false } = {}) {
     if (!radiation) return;
-    const { preset, wavelength, lockedBy } = radiation.state;
+    const { probe, preset, wavelength, lockedBy } = radiation.state;
+    syncPresetOptions(probe);
+    if (probeEl && probeEl.value !== probe) probeEl.value = probe;
     if (presetEl && presetEl.value !== preset) presetEl.value = preset;
     if (wavelengthEl && (force || document.activeElement !== wavelengthEl)) {
       wavelengthEl.value = String(Number(wavelength.toFixed(6)));
     }
-    if (energyEl) energyEl.textContent = `${keV(wavelength).toFixed(2)} keV`;
+    if (energyEl) energyEl.textContent = formatRadiationEnergy(probe, wavelength);
     const locked = Boolean(lockedBy);
+    if (probeEl) probeEl.disabled = locked;
     if (presetEl) presetEl.disabled = locked;
     if (wavelengthEl) wavelengthEl.disabled = locked;
     if (lockEl) {
@@ -192,9 +215,45 @@ export function createXrdWorkspace({
       lockEl.title = locked ? "Wavelength locked by loaded PONI detector calibration" : "";
     }
   }
+  function syncHelpLink() {
+    if (!helpEl) return;
+    const probe = radiation?.probe ?? "xray";
+    let anchor = "powder-diffraction-x-ray";
+    let label = "Powder diffraction guide";
+    if (currentTab === "detector") {
+      if (probe === "electron") {
+        anchor = "electron-diffraction-saed";
+        label = "Electron diffraction (SAED) guide";
+      } else {
+        anchor = "diffraction-detector";
+        label = "Diffraction detector guide";
+      }
+    } else if (currentTab === "reflection") {
+      anchor = probe === "neutron" ? "neutron-diffraction" : "explore-a-single-reflection";
+      label = probe === "neutron" ? "Neutron diffraction guide" : "Single reflection guide";
+    } else if (probe === "neutron") {
+      anchor = "neutron-diffraction";
+      label = "Neutron diffraction guide";
+    } else if (probe === "electron") {
+      anchor = "electron-diffraction-saed";
+      label = "Electron diffraction guide";
+    }
+    helpEl.href = `./docs/guide/plots.html#${anchor}`;
+    helpEl.title = `${label} (opens in a new tab)`;
+    helpEl.setAttribute("aria-label", `${label} (opens in a new tab)`);
+  }
   radiation?.subscribe(() => {
     syncRadiationUI();
+    syncHelpLink();
     onChange();
+  });
+  probeEl?.addEventListener("change", () => {
+    if (!radiation || radiation.locked) return;
+    try {
+      radiation.set({ probe: probeEl.value });
+    } catch {
+      syncRadiationUI();
+    }
   });
   presetEl?.addEventListener("change", () => {
     if (!radiation || radiation.locked) return;
@@ -254,6 +313,7 @@ export function createXrdWorkspace({
   // ---- Tab switching & lifecycle ------------------------------------------
   function syncTabs() {
     if (root) root.dataset.tab = currentTab;
+    syncHelpLink();
     for (const name of XRD_TABS) {
       const active = name === currentTab;
       const tab = tabEls[name];

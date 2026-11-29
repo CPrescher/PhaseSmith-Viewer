@@ -376,6 +376,7 @@
             <div class="atoms-bar toolbar" role="group" aria-label="Atoms">
               <label class="chip icon-toggle" title="Show or hide atoms"><input id="show-atoms" type="checkbox" checked aria-label="Show atoms"/><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg></label>
               <label class="chip icon-toggle" title="Show or hide all polyhedra; preserve pair settings"><input id="show-polyhedra" type="checkbox" checked aria-label="Show polyhedra"/><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 10-9 10L3 12 12 2Z M3 12l9 3 9-3 M12 2v13l0 7"/></svg></label>
+              <label class="chip icon-toggle" id="show-overlays-wrap" title="Show or hide planes and directions; preserve overlay list" hidden><input id="show-overlays" type="checkbox" checked aria-label="Show planes and directions"/><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><polygon points="4 18 10 6 20 6 14 18" fill="currentColor" fill-opacity="0.14"/><path d="M5 17 19 7m0 0-4.5.3M19 7l-1.5 4.2"/></svg></label>
               <div id="elements" class="elements" role="group" aria-label="Element visibility; scroll horizontally for more elements" title="Scroll or swipe to reach more elements"></div>
               <label class="size-control" title="Sphere size as a percentage of the selected radius"
                 ><span>Size <output id="size-percent" for="size">50%</output></span
@@ -438,8 +439,8 @@
               <button id="mode-analysis" type="button" class="rail-button" aria-expanded="false" aria-controls="analysis-window" aria-haspopup="dialog" title="Distances: periodic interatomic distances">
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 17v-5M12 17V6M17 17v-8"/></svg><span class="rail-label">Distances</span><span class="rail-hint" aria-hidden="true">periodic interatomic distances</span>
             </button>
-              <button id="mode-diffraction" type="button" class="rail-button" data-tool="diffraction" aria-pressed="false" aria-controls="xrd-workspace" title="XRD: powder pattern, reflection explorer and single-crystal detector">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" stroke-dasharray="2.2 2.3"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="17.6" cy="6.9" r="1.3" fill="currentColor" stroke="none"/></svg><span class="rail-label">XRD<span class="rail-long"> · Diffraction</span></span><span class="rail-hint" aria-hidden="true">powder pattern, reflection explorer and detector</span>
+              <button id="mode-diffraction" type="button" class="rail-button" data-tool="diffraction" aria-pressed="false" aria-controls="xrd-workspace" title="Diffraction: X-ray, neutron and electron powder pattern, reflection explorer and detector">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5" stroke-dasharray="2.2 2.3"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="17.6" cy="6.9" r="1.3" fill="currentColor" stroke="none"/></svg><span class="rail-label">Diffraction</span><span class="rail-hint" aria-hidden="true">X-ray, neutron and electron powder, reflection and detector</span>
             </button>
               </div>
             </div>
@@ -1016,14 +1017,20 @@
             hidden
           >
             <header class="xrd-head" id="xrd-head">
-              <h2 id="xrd-title" class="sr-only">XRD Diffraction</h2>
+              <h2 id="xrd-title" class="sr-only">Diffraction</h2>
               <div role="tablist" id="xrd-tabs" class="xrd-tabs" aria-label="Diffraction view">
                 <button type="button" role="tab" id="xrd-tab-powder" class="xrd-tab" aria-controls="xrd-panel-powder" aria-selected="true">Powder</button>
                 <button type="button" role="tab" id="xrd-tab-reflection" class="xrd-tab" aria-controls="xrd-panel-reflection" aria-selected="false" tabindex="-1">Reflection</button>
                 <button type="button" role="tab" id="xrd-tab-detector" class="xrd-tab" aria-controls="xrd-panel-detector" aria-selected="false" tabindex="-1">Detector</button>
               </div>
-              <div id="radiation-bar" class="radiation-bar" role="group" aria-label="X-ray radiation">
-                <label class="radiation-preset"><span class="sr-only">Radiation</span
+              <div id="radiation-bar" class="radiation-bar" role="group" aria-label="Diffraction radiation">
+                <label class="radiation-probe"><span class="sr-only">Probe</span
+                  ><select id="radiation-probe" aria-label="Radiation probe">
+                    <option value="xray">X-ray</option>
+                    <option value="neutron">Neutron</option>
+                    <option value="electron">Electron</option>
+                  </select></label
+                ><label class="radiation-preset"><span class="sr-only">Radiation</span
                   ><select id="radiation-preset">
                     <option value="cu-ka1">Cu Kα₁ · 1.5406 Å</option>
                     <option value="mo-ka1">Mo Kα₁ · 0.7093 Å</option>
@@ -1039,10 +1046,10 @@
                     type="number"
                     inputmode="decimal"
                     step="any"
-                    min="0.01"
-                    max="5"
+                    min="0.005"
+                    max="10"
                     value="1.5406"
-                    aria-label="Wavelength in ångström (0.01 to 5)"
+                    aria-label="Wavelength in ångström (0.005 to 10)"
                     aria-describedby="radiation-energy radiation-lock"
                   /><span class="radiation-unit" aria-hidden="true">Å</span></label
                 ><output id="radiation-energy" class="radiation-energy" for="radiation-wavelength">8.048 keV</output
@@ -1054,20 +1061,36 @@
                 <span id="active-hkl-meta" class="active-hkl-meta"></span>
                 <button type="button" id="active-hkl-plane" class="text-button" title="Plot this Miller plane family in the crystal">+ Plane</button>
               </div>
-              <button type="button" id="xrd-close" class="window-button xrd-close" aria-label="Close XRD workspace" title="Close (Esc)">
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
-              </button>
+              <div class="xrd-head-actions">
+                <a id="xrd-help" class="window-button xrd-help" href="./docs/guide/plots.html#powder-diffraction-x-ray" target="_blank" rel="noopener" aria-label="Diffraction documentation (opens in a new tab)" title="Open documentation for this view">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1.6-1.8 1.2-1.8 2.8M12 17h.01"/></svg>
+                </a>
+                <button type="button" id="xrd-close" class="window-button xrd-close" aria-label="Close Diffraction workspace" title="Close (Esc)">
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+                </button>
+              </div>
             </header>
             <div class="xrd-body">
               <!-- Powder XRD tab -->
               <div id="xrd-panel-powder" class="xrd-panel" role="tabpanel" aria-labelledby="xrd-tab-powder">
                 <div class="analysis-body">
                   <form id="powder-form">
-                    <details id="powder-settings" class="tool-options" open><summary>Powder settings · 2θ range and peak width</summary>
+                    <details id="powder-settings" class="tool-options" open><summary>Powder settings · 2θ range and peak profile</summary>
                       <div class="analysis-fields powder-fields">
-                        <label class="ps-well" title="Minimum 2θ angle in degrees"><span class="ps-prefix">2θ min</span><input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="5" required /><span class="ps-unit">°</span></label>
-                        <label class="ps-well" title="Maximum 2θ angle in degrees"><span class="ps-prefix">2θ max</span><input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.1" max="170" step="any" value="90" required /><span class="ps-unit">°</span></label>
-                        <label class="ps-well" title="Peak FWHM in ° 2θ (enter 0 for sticks)"><span class="ps-prefix">FWHM</span><input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Minimum 2θ angle in degrees"><span class="ps-prefix">2θ min</span><input id="powder-twoThetaMin" type="number" inputmode="decimal" min="0.05" max="170" step="any" value="5" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" title="Maximum 2θ angle in degrees"><span class="ps-prefix">2θ max</span><input id="powder-twoThetaMax" type="number" inputmode="decimal" min="0.05" max="170" step="any" value="90" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well" id="powder-fwhm-wrap" title="Peak FWHM in ° 2θ (enter 0 for sticks)"><span class="ps-prefix">FWHM</span><input id="powder-fwhm" type="number" inputmode="decimal" min="0" max="2" step="any" value="0.15" required /><span class="ps-unit">°</span></label>
+                        <label class="ps-well powder-profile-select" title="Peak profile model"><span class="ps-prefix">Profile</span><select id="powder-profile-model" aria-label="Peak profile model">
+                          <option value="gaussian" selected>Gaussian</option>
+                          <option value="tch">TCH pV</option>
+                        </select></label>
+                      </div>
+                      <div id="powder-tch-fields" class="analysis-fields powder-tch-fields" hidden>
+                        <label class="ps-well" title="Gaussian Caglioti U (deg²)"><span class="ps-prefix">U</span><input id="powder-tch-u" type="number" inputmode="decimal" step="any" value="0.01" /></label>
+                        <label class="ps-well" title="Gaussian Caglioti V (deg²)"><span class="ps-prefix">V</span><input id="powder-tch-v" type="number" inputmode="decimal" step="any" value="-0.005" /></label>
+                        <label class="ps-well" title="Gaussian Caglioti W (deg²)"><span class="ps-prefix">W</span><input id="powder-tch-w" type="number" inputmode="decimal" min="0" step="any" value="0.015" /></label>
+                        <label class="ps-well" title="Lorentzian strain X (deg)"><span class="ps-prefix">X</span><input id="powder-tch-x" type="number" inputmode="decimal" min="0" step="any" value="0.02" /></label>
+                        <label class="ps-well" title="Lorentzian size Y (deg)"><span class="ps-prefix">Y</span><input id="powder-tch-y" type="number" inputmode="decimal" min="0" step="any" value="0.02" /></label>
                       </div>
                     </details>
                   </form>
@@ -1124,16 +1147,60 @@
                           <button id="detector-open-options" type="button" class="window-button tune-button" aria-haspopup="dialog" aria-controls="detector-options">Options</button>
                         </div>
                       </div>
-                      <div class="detector-angles">
+                      <div id="detector-ed-bar" class="detector-ed-bar" hidden>
+                        <form id="detector-zone-form" class="detector-zone-form">
+                          <label class="ps-well detector-zone-well" for="detector-zone" title="Align electron beam along direct zone axis [u v w]"><span class="ps-prefix">Zone [uvw]</span><input id="detector-zone" value="1 0 0" spellcheck="false" enterkeyhint="go" /></label>
+                          <button type="submit" id="detector-zone-go" class="secondary" title="Align beam along this zone axis">Align</button>
+                          <div class="detector-zone-presets" role="group" aria-label="Zone axis presets">
+                            <button type="button" data-zone="1 0 0">[100]</button>
+                            <button type="button" data-zone="0 1 0">[010]</button>
+                            <button type="button" data-zone="0 0 1">[001]</button>
+                            <button type="button" data-zone="1 1 0">[110]</button>
+                            <button type="button" data-zone="1 1 1">[111]</button>
+                          </div>
+                        </form>
+                        <label class="detector-relrod" title="Excitation-error tolerance s_max (relrod half-width for thin-foil TEM reciprocal sections)">
+                          <span>Relrod <i>s</i><sub>max</sub></span>
+                          <input id="detector-relrod" type="range" min="0" max="0.05" step="0.002" value="0.02" />
+                          <output id="detector-relrod-value" for="detector-relrod">0.020 Å⁻¹</output>
+                        </label>
+                      </div>
+                      <div class="detector-angles" id="detector-angles">
                         <label for="detector-omega"><span id="detector-omega-label">Crystal rotation (ω)</span><output id="detector-omega-value" for="detector-omega"></output><input id="detector-omega" aria-labelledby="detector-omega-label" title="Drag through the marked reflection angles or use the arrow keys to step between crossings" type="range" min="-180" max="180" step="0.01" value="0"><svg id="detector-crossings" viewBox="0 0 360 5" preserveAspectRatio="none" aria-hidden="true"></svg></label>
                         <label for="detector-azimuth"><span id="detector-azimuth-label">Rotation about beam (φ)</span><output id="detector-azimuth-value" for="detector-azimuth"></output><input id="detector-azimuth" aria-labelledby="detector-azimuth-label" type="range" min="-180" max="180" step="0.01" value="0"></label>
                       </div>
+                      <div id="detector-ed-tilt" class="detector-ed-tilt" hidden>
+                        <div class="detector-ed-tilt-head">
+                          <label class="ps-well detector-tilt-well" title="Tilt α around Z axis (°)"><span class="ps-prefix">Tilt α</span><input id="detector-ed-alpha" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" /><span class="ps-unit">°</span></label>
+                          <label class="ps-well detector-tilt-well" title="Tilt β around Y axis (°)"><span class="ps-prefix">Tilt β</span><input id="detector-ed-beta" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" /><span class="ps-unit">°</span></label>
+                          <button type="button" id="detector-ed-zero" class="secondary" title="Reset Tilt α and Tilt β to 0°">Zero</button>
+                          <div class="detector-ed-mode" role="group" aria-label="TEM tilt control style">
+                            <button type="button" id="detector-ed-mode-pad" aria-pressed="true">Pad</button>
+                            <button type="button" id="detector-ed-mode-sliders" aria-pressed="false">Sliders</button>
+                          </div>
+                        </div>
+                        <div id="detector-ed-pad-wrap" class="detector-ed-pad-wrap">
+                          <div id="detector-ed-pad" class="detector-ed-pad" role="application" tabindex="0" aria-label="2D spring-return TEM double-tilt joystick. Drag to tilt α and β; release to stop.">
+                            <span class="pad-axis pad-top">+β</span>
+                            <span class="pad-axis pad-bottom">−β</span>
+                            <span class="pad-axis pad-left">−α</span>
+                            <span class="pad-axis pad-right">+α</span>
+                            <div class="pad-crosshair" aria-hidden="true"></div>
+                            <div id="detector-ed-puck" class="pad-puck" aria-hidden="true"></div>
+                          </div>
+                          <p class="hint detector-ed-pad-hint">Drag off-center to tilt smoothly (further = faster); release to hold angle. Type exact values in α / β.</p>
+                        </div>
+                        <div id="detector-ed-sliders-wrap" class="detector-ed-sliders" hidden>
+                          <label class="ed-spring-slider"><span>Tilt α</span><input id="detector-ed-spring-alpha" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Spring-return Tilt α velocity" /><output id="detector-ed-rate-alpha">0°/s</output></label>
+                          <label class="ed-spring-slider"><span>Tilt β</span><input id="detector-ed-spring-beta" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Spring-return Tilt β velocity" /><output id="detector-ed-rate-beta">0°/s</output></label>
+                        </div>
+                      </div>
                       <div class="detector-actions detector-navigation"><div class="detector-step-buttons"><button type="button" id="detector-prev">Previous reflection</button><button type="button" id="detector-next">Next reflection</button></div>
                         <label><input type="checkbox" id="detector-animate" checked> Animate steps</label>
-                        <label><input type="checkbox" id="detector-ring" checked> Powder ring</label>
-                        <button type="button" id="detector-inspect-3d" title="Pin this (hkl) plane family in Planes, keep the current Bragg orientation, and orbit the 3D crystal freely">Inspect in 3D</button></div>
+                        <label><input type="checkbox" id="detector-ring" checked> Powder ring</label></div>
                       <div class="detector-actions"><label>Spot <select id="detector-spots"></select></label>
                         <button type="button" id="detector-explain">Explain reflection</button>
+                        <button type="button" id="detector-inspect-3d" title="Pin this (hkl) plane family in Planes, keep the current Bragg orientation, and orbit the 3D crystal freely">Inspect in 3D</button>
                         <button type="button" id="detector-save" title="Save the Ewald sphere and detector together" disabled>Save PNG</button>
                         <button type="button" id="detector-save-svg" title="Save the Ewald sphere and detector together as vector graphics" disabled>Save SVG</button>
                         <span id="detector-save-error" role="status"></span></div>
@@ -1243,8 +1310,8 @@
       </header>
       <div class="analysis-body">
         <p class="hint">Geometry updates immediately. Use Apply orientation after editing a mounting matrix.</p>
-        <p id="detector-radiation-note" class="hint detector-radiation-note">λ = 1.5406 Å · set in the XRD bar</p>
-        <div id="detector-geometry-fields">
+        <p id="detector-radiation-note" class="hint detector-radiation-note">λ = 1.5406 Å · set in the Diffraction bar</p>
+        <div id="detector-geometry-fields" class="detector-opt-grid">
           <label class="ps-well" title="Sample-to-detector distance (mm)"><span class="ps-prefix">Dist</span><input id="detector-distance" type="number" inputmode="decimal" min="0.001" step="any" value="100" required><span class="ps-unit">mm</span></label>
           <label class="ps-well"><span class="ps-prefix">Shape</span><select id="detector-outline"><option value="circle">Circular</option><option value="rectangle">Rectangular</option><option value="calibrated" hidden disabled>Calibrated panel</option></select></label>
           <label class="ps-well" id="detector-circle-field" title="Detector diameter (mm)"><span class="ps-prefix">Diam</span><input id="detector-diameter" type="number" inputmode="decimal" min="0.001" step="any" value="200" required><span class="ps-unit">mm</span></label>
@@ -1253,36 +1320,40 @@
           <label class="ps-well" id="detector-panel-field" hidden><span class="ps-prefix">Panel</span><output id="detector-panel-size"></output><span class="ps-unit">mm</span></label>
         </div>
         <p id="detector-geometry-error" role="status"></p>
-        <details id="detector-wedge"><summary>Rotation-wedge coverage</summary>
-          <div class="detector-actions">
+        <details id="detector-wedge" class="tool-options"><summary>Rotation-wedge coverage</summary>
+          <div class="detector-opt-grid detector-wedge-grid">
             <label class="ps-well" title="Start rotation angle ω (°)"><span class="ps-prefix">ω min</span><input id="detector-from" type="number" inputmode="decimal" min="-180" max="180" step="any" value="-11"><span class="ps-unit">°</span></label>
             <label class="ps-well" title="End rotation angle ω (°)"><span class="ps-prefix">ω max</span><input id="detector-to" type="number" inputmode="decimal" min="-180" max="180" step="any" value="11"><span class="ps-unit">°</span></label>
             <label class="ps-well" title="DAC half-opening angle (°)"><span class="ps-prefix">DAC</span><input id="detector-cone" type="number" inputmode="decimal" min="0" max="90" step="any" placeholder="Off"><span class="ps-unit">°</span></label>
           </div>
           <p class="hint">Symmetric cones about the incident beam at ω = 0°, rotating with the spindle.</p>
           <p id="detector-coverage" role="status"></p>
-          <button type="button" id="detector-coverage-csv">Save crossings CSV</button>
+          <div class="detector-opt-actions"><button type="button" id="detector-coverage-csv" class="secondary">Save crossings CSV</button></div>
         </details>
-        <details id="detector-calibration"><summary>Detector calibration (.poni)</summary>
-          <div class="detector-actions"><label>Load PONI <input type="file" id="detector-poni" accept=".poni"></label>
-            <button type="button" id="detector-clear-poni" hidden>Use manual geometry</button></div>
-          <form id="detector-shape" hidden><label>Image rows <input type="number" inputmode="numeric" id="detector-rows" min="1" required></label>
-            <label>Columns <input type="number" inputmode="numeric" id="detector-cols" min="1" required></label>
-            <button>Apply image shape</button></form>
+        <details id="detector-calibration" class="tool-options"><summary>Detector calibration (.poni)</summary>
+          <div class="detector-opt-file">
+            <label class="detector-file-label"><span>Load PONI</span><input type="file" id="detector-poni" accept=".poni"></label>
+            <button type="button" id="detector-clear-poni" class="secondary" hidden>Use manual geometry</button>
+          </div>
+          <form id="detector-shape" class="detector-opt-grid" hidden>
+            <label class="ps-well" title="Detector image rows"><span class="ps-prefix">Rows</span><input type="number" inputmode="numeric" id="detector-rows" min="1" required></label>
+            <label class="ps-well" title="Detector image columns"><span class="ps-prefix">Cols</span><input type="number" inputmode="numeric" id="detector-cols" min="1" required></label>
+            <button class="secondary detector-span-2">Apply image shape</button>
+          </form>
           <p id="detector-poni-status" role="status"></p>
         </details>
-        <details id="detector-mount"><summary>Orientation and rotation axis</summary>
-          <form id="detector-mount-form">
-            <label>Matrix convention<select id="detector-convention"><option value="U">U · rotation matrix</option><option value="rows">PhaseSmith · reciprocal basis rows (Å⁻¹)</option><option value="UB">UB · reciprocal basis columns (Å⁻¹)</option></select></label>
-            <label>Matrix frame<select id="detector-frame"><option value="viewer">Viewer lab (+x beam, +z up)</option><option value="poni">PONI (+3 beam, +1 up)</option></select></label>
-            <label>Matrix at ω = 0°<textarea id="detector-matrix" rows="3" wrap="off" spellcheck="false">1 0 0
+        <details id="detector-mount" class="tool-options"><summary>Orientation and rotation axis</summary>
+          <form id="detector-mount-form" class="detector-opt-grid">
+            <label class="ps-well detector-span-2" title="Orientation matrix convention"><span class="ps-prefix">Conv</span><select id="detector-convention"><option value="U">U · rotation matrix</option><option value="rows">PhaseSmith · reciprocal basis rows (Å⁻¹)</option><option value="UB">UB · reciprocal basis columns (Å⁻¹)</option></select></label>
+            <label class="ps-well detector-span-2" title="Coordinate frame"><span class="ps-prefix">Frame</span><select id="detector-frame"><option value="viewer">Viewer lab (+x beam, +z up)</option><option value="poni">PONI (+3 beam, +1 up)</option></select></label>
+            <label class="detector-matrix-field detector-span-2"><span class="tool-caption">Matrix at ω = 0°</span><textarea id="detector-matrix" rows="3" wrap="off" spellcheck="false">1 0 0
 0 1 0
 0 0 1</textarea></label>
-            <div><label>Scan axis in viewer lab (x y z)<input id="detector-axis" value="0 0 1" required></label>
-            <label>Set ω (°)<input id="detector-set-angle" type="number" inputmode="decimal" step="any" value="0" required></label></div>
-            <label>PhaseSmith JSON<input type="file" id="detector-orientation-file" accept=".json,application/json"></label>
-            <label id="detector-candidate-field" hidden>Candidate<select id="detector-candidate"></select></label>
-            <div class="detector-actions"><button type="submit">Apply orientation</button><button type="button" id="detector-clear-mount">Reset mounting</button></div>
+            <label class="ps-well" title="Scan axis in viewer lab (x y z)"><span class="ps-prefix">Axis</span><input id="detector-axis" value="0 0 1" required></label>
+            <label class="ps-well" title="Set rotation angle ω (°)"><span class="ps-prefix">Set ω</span><input id="detector-set-angle" type="number" inputmode="decimal" step="any" value="0" required><span class="ps-unit">°</span></label>
+            <label class="detector-file-label detector-span-2"><span>PhaseSmith JSON</span><input type="file" id="detector-orientation-file" accept=".json,application/json"></label>
+            <label id="detector-candidate-field" class="ps-well detector-span-2" hidden><span class="ps-prefix">Cand</span><select id="detector-candidate"></select></label>
+            <div class="detector-opt-actions detector-span-2"><button type="submit" class="primary">Apply orientation</button><button type="button" id="detector-clear-mount" class="secondary">Reset mounting</button></div>
           </form>
           <p class="hint">The matrix sets the orientation of the loaded CIF at ω = 0°. The axis sets the right-hand rotation direction at zero beam rotation. Predictions use the wavelength and detector geometry shown here.</p>
           <p id="detector-mount-status" role="status"></p>
