@@ -60,7 +60,7 @@ export function defaultRect(profile, ws, m = {}) {
     const y = Math.round(clamp(m.sideTop ?? 64, 0, Math.max(0,H - bottom - 100)));
     return { x: 0, y, w, h: Math.max(1,H - bottom - y) };
   }
-  const w = Math.round(clamp(W * 0.25, 300, 360));
+  const w = Math.round(Math.min(360, Math.max(MIN_W, W - (m.railColumn ?? 92) - 2 * MARGIN)));
   const right = W - (m.railColumn ?? 92);
   const top = Math.round(m.paletteTop ?? 230);
   const bottom = H - (m.bottomGap ?? 40);

@@ -175,7 +175,7 @@ function defaultProfilePoints(min, max, spec) {
   if (spec && typeof spec === "object" && spec.model === "tch") {
     const a = tchParameters(Math.max(0.1, min), spec).fwhm;
     const b = tchParameters(Math.max(0.1, (min + max) / 2), spec).fwhm;
-    width = Math.max(0.01, Math.min(a || 0.1, b || 0.1));
+    width = Math.max(0.0005, Math.min(a || 0.1, b || 0.1));
   }
   return Math.min(12000, Math.max(1600, Math.ceil(((max - min) / Math.max(width, 0.0005)) * 8) + 1));
 }

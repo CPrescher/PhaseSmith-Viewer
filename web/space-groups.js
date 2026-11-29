@@ -442,6 +442,7 @@ function parseSymopsFromCif(rawCif) {
       continue;
     }
     if (inLoop && line.startsWith("_")) {
+      if (ops.length) break;
       const col = line.toLowerCase();
       cols.push(col);
       if (col === "_symmetry_equiv_pos_as_xyz" || col === "_space_group_symop_operation_xyz") {

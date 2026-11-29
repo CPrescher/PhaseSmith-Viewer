@@ -149,6 +149,7 @@ export function createDetectorWindow({
     }
   }
   let lastDetectorProbe = currentProbe();
+  let pendingProbeTransition = null;
   function syncRadiationNote() {
     const note = $("radiation-note");
     if (!note) return;
@@ -555,8 +556,8 @@ export function createDetectorWindow({
           "This reflection lands " +
           p.radius.toFixed(1) +
           " mm from the center, outside the detector. Reduce the distance.";
-      else if (p.length > 2 * maxScatteringVector)
-        message = "This reflection is outside the X-ray form-factor range.";
+      else if (currentProbe() !== "neutron" && p.length > 2 * maxScatteringVector)
+        message = `This reflection is outside the ${currentProbe() === "electron" ? "electron" : "X-ray"} form-factor range.`;
       else if (!p.angles.length && !p.continuous)
         message = "This reflection has no crossing about the selected scan axis.";
       else if (!model.intensity(p))
@@ -682,8 +683,37 @@ export function createDetectorWindow({
         }
       } else if (dirty) {
         dirty = false;
-        configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
-        render(chosen?.point);
+        const transition = pendingProbeTransition;
+        pendingProbeTransition = null;
+        if (transition === "to-electron") {
+          const struct = getStructure();
+          if (struct) {
+            const uvw = parseMillerIndices($("zone")?.value || "1 0 0");
+            mounting = zoneAxisMounting(analysisCell(struct).basis, uvw);
+            customMount = true;
+            rock = 0;
+            azimuth = 0;
+            edBeta = 0;
+          }
+          configure(null, 0);
+          tracked = null;
+          message = "";
+          render(null);
+        } else if (transition === "from-electron") {
+          const restoredTilt = savedNonElectronMount?.tilt ?? 0;
+          savedNonElectronMount = null;
+          edBeta = 0;
+          configure(model?.requested?.hkl ?? null, restoredTilt);
+          tracked = null;
+          message = "";
+          render(chosen?.point);
+        } else if (currentProbe() === "electron") {
+          configure(null, edBeta);
+          render(null);
+        } else {
+          configure(model?.requested?.hkl ?? null, model?.tilt ?? 0);
+          render(chosen?.point);
+        }
       } else {
         redrawSphere();
         redrawDetector();
@@ -721,15 +751,18 @@ export function createDetectorWindow({
           spindle: [...spindle],
           tilt: model?.tilt ?? 0,
         };
+        pendingProbeTransition = "to-electron";
       } else if (lastDetectorProbe === "electron" && savedNonElectronMount) {
         mounting = savedNonElectronMount.mounting.map((r) => [...r]);
         customMount = savedNonElectronMount.customMount;
         spindle = [...savedNonElectronMount.spindle];
+        pendingProbeTransition = "from-electron";
       }
       lastDetectorProbe = nextProbe;
     }
     if (lockingPoni || restoringState) return;
     if (isActive() && model) {
+      pendingProbeTransition = null;
       safely(() => {
         if (switchedToElectron) {
           const struct = getStructure();
@@ -1271,6 +1304,8 @@ export function createDetectorWindow({
     });
     el.addEventListener("pointerup", release);
     el.addEventListener("pointercancel", release);
+    el.addEventListener("keyup", release);
+    el.addEventListener("change", release);
     el.addEventListener("blur", release);
   };
   wireSpringSlider("ed-spring-alpha", "ed-rate-alpha", "alpha");
@@ -1413,13 +1448,14 @@ export function createDetectorWindow({
       stopEdTiltLoop();
       resetMountForm();
       savedNonElectronMount = null;
+      pendingProbeTransition = null;
       lastDetectorProbe = currentProbe();
       edBeta = Number.isFinite(state?.edBeta) ? state.edBeta : 0;
       edTiltMode = state?.edTiltMode === "sliders" ? "sliders" : "pad";
-      if (typeof state?.savedElectronDistance === "string") savedElectronDistance = state.savedElectronDistance;
-      if (typeof state?.savedNonElectronDistance === "string") savedNonElectronDistance = state.savedNonElectronDistance;
-      if ($("zone") && typeof state?.zone === "string") $("zone").value = state.zone;
-      if ($("relrod") && state?.relrod != null) $("relrod").value = String(state.relrod);
+      savedElectronDistance = typeof state?.savedElectronDistance === "string" ? state.savedElectronDistance : "2500";
+      savedNonElectronDistance = typeof state?.savedNonElectronDistance === "string" ? state.savedNonElectronDistance : "100";
+      if ($("zone")) $("zone").value = typeof state?.zone === "string" ? state.zone : "1 0 0";
+      if ($("relrod")) $("relrod").value = state?.relrod != null ? String(state.relrod) : "0.02";
       syncEdControls();
       closedRotation = null;
       model = activeCalibration = pendingCalibration = panel = null;

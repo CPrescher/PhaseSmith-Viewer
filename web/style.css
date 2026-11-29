@@ -2971,13 +2971,23 @@ body:has(.analysis-window[open], #reflection-explorer[open], #xrd-workspace:not(
     display: grid; width: 100%; grid-template-columns: 46px 46px minmax(0, 1fr);
     grid-template-rows: 44px 46px; gap: 4px;
   }
+  #app[data-launcher="menu"] .atoms-bar:has(#show-overlays-wrap:not([hidden])) {
+    grid-template-columns: 46px 46px 46px minmax(0, 1fr);
+  }
   #app[data-launcher="menu"] #elements {
     grid-row: 1; grid-column: 1 / -1; width: calc(100% - 150px);
     border-left: 0; padding-left: 0;
   }
   #app[data-launcher="menu"] .icon-toggle:nth-of-type(1) { grid-row: 2; grid-column: 1; }
   #app[data-launcher="menu"] .icon-toggle:nth-of-type(2) { grid-row: 2; grid-column: 2; }
+  #app[data-launcher="menu"] #show-overlays-wrap { grid-row: 2; grid-column: 3; }
   #app[data-launcher="menu"] .size-control { grid-row: 2; grid-column: 3; justify-self: start; }
+  #app[data-launcher="menu"] .atoms-bar:has(#show-overlays-wrap:not([hidden])) .size-control {
+    grid-column: 4; max-width: 90px;
+  }
+  #app[data-launcher="menu"] .atoms-bar:has(#show-overlays-wrap:not([hidden])) .size-control input {
+    width: 66px;
+  }
   #app[data-launcher="menu"] #view-readout {
     left: auto; right: 4px; top: 12px; bottom: auto; max-width: 142px; z-index: 1;
   }

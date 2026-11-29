@@ -115,3 +115,32 @@ test("availableChargesFor, overbar H-M formatting, and anisotropic U_ij CIF outp
   assert.match(cif, /_atom_site_aniso_U_11/);
   assert.match(cif, /Fe1 0\.01 0\.02 0\.03 0 0 0/);
 });
+
+test("extractEditableModel preserves explicit CIF symops and ignores trailing non-loop tags", () => {
+  const rawCif = [
+    "data_albite_test",
+    "_symmetry_space_group_name_H-M 'C -1'",
+    "loop_",
+    "_space_group_symop_operation_xyz",
+    "x,y,z",
+    "-x,-y,-z",
+    "x+1/2,y+1/2,z",
+    "-x+1/2,-y+1/2,-z",
+    "_cell_length_a 8.138",
+    "_chemical_name_mineral",
+    ";",
+    "Albite multiline comment",
+    ";",
+  ].join("\n");
+  const model = extractEditableModel(
+    {
+      formula: "NaAlSi3O8",
+      metadata: { space_group_number: "2" },
+      cell: { a: 8.138, b: 12.789, c: 7.156, alpha: 94.33, beta: 116.57, gamma: 87.65 },
+      independentSites: [{ label: "Na1", element: "Na", frac: [0.27, 0.99, 0.14], occupancy: 1 }],
+    },
+    rawCif,
+  );
+  assert.equal(model.originalSpaceGroupHm, "C -1");
+  assert.deepEqual(model.symops, ["x,y,z", "-x,-y,-z", "x+1/2,y+1/2,z", "-x+1/2,-y+1/2,-z"]);
+});

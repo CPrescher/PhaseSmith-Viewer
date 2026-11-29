@@ -1246,12 +1246,12 @@ export function createPowderPanel({
         const digits = nextProbe === "electron" ? 3 : 2;
         controls.twoThetaMin.value = String(Number(newMin.toFixed(digits)));
         controls.twoThetaMax.value = String(Number(newMax.toFixed(digits)));
-        if (controls.fwhm) {
-          if (nextProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.15) < 1e-6) {
-            controls.fwhm.value = "0.005";
-          } else if (lastProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.005) < 1e-6) {
-            controls.fwhm.value = String(POWDER_DEFAULTS.fwhm);
-          }
+      }
+      if (controls.fwhm) {
+        if (nextProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.15) < 1e-6) {
+          controls.fwhm.value = "0.005";
+        } else if (lastProbe === "electron" && Math.abs(Number(controls.fwhm.value) - 0.005) < 1e-6) {
+          controls.fwhm.value = String(POWDER_DEFAULTS.fwhm);
         }
       }
       zoomRange = null;
@@ -1834,9 +1834,12 @@ export function createPowderPanel({
       observed,
     }),
     restoreState(raw) {
-      const state = raw && typeof raw === "object" ? raw : POWDER_DEFAULTS;
+      const defaults = currentProbe() === "electron"
+        ? { ...POWDER_DEFAULTS, twoThetaMin: 0.08, twoThetaMax: 1.32, fwhm: 0.005 }
+        : POWDER_DEFAULTS;
+      const state = raw && typeof raw === "object" ? raw : defaults;
       for (const key of ["twoThetaMin", "twoThetaMax", "fwhm"]) {
-        if (controls[key]) controls[key].value = String(POWDER_DEFAULTS[key]);
+        if (controls[key]) controls[key].value = String(defaults[key]);
       }
       for (const key of ["twoThetaMin", "twoThetaMax", "fwhm"]) {
         const [min, max] = POWDER_LIMITS[key];
