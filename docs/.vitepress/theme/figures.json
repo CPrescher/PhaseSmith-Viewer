@@ -5,9 +5,9 @@
     "display": 740,
     "regions": [
       {
-        "x": 1006,
+        "x": 911,
         "y": 3,
-        "width": 261,
+        "width": 356,
         "height": 50,
         "number": 1,
         "text": "Library, Open file and project menu"
@@ -15,24 +15,24 @@
       {
         "x": 9,
         "y": 66,
-        "width": 334,
+        "width": 403,
         "height": 52,
         "number": 2,
         "text": "View directions and Turn"
       },
       {
-        "x": 1023,
+        "x": 1019,
         "y": 66,
-        "width": 168,
+        "width": 172,
         "height": 52,
         "number": 3,
         "text": "Info, Distance, Angle and Clear"
       },
       {
         "x": 1195,
-        "y": 204,
+        "y": 244,
         "width": 68,
-        "height": 549,
+        "height": 469,
         "number": 4,
         "text": "Tool rail"
       },
@@ -47,54 +47,54 @@
     ]
   },
   "measurements": {
-    "width": 178,
+    "width": 182,
     "height": 62,
     "display": 520,
     "labels": [
       {
-        "x": 31.0,
+        "x": 31.6875,
         "y": 49,
         "text": "Info"
       },
       {
-        "x": 69.0,
+        "x": 71.34375,
         "y": 49,
         "text": "Distance"
       },
       {
-        "x": 107.0,
+        "x": 111.0,
         "y": 49,
         "text": "Angle"
       },
       {
-        "x": 147.0,
+        "x": 151.0,
         "y": 49,
         "text": "Clear"
       }
     ]
   },
   "view-controls": {
-    "width": 344,
+    "width": 413,
     "height": 62,
     "display": 600
   },
   "file-controls": {
-    "width": 271,
+    "width": 366,
     "height": 58,
     "display": 420,
     "labels": [
       {
-        "x": 54.2890625,
+        "x": 54.578125,
         "y": 46,
         "text": "Library"
       },
       {
-        "x": 165.3984375,
+        "x": 260.34375,
         "y": 46,
         "text": "Open file"
       },
       {
-        "x": 241.0,
+        "x": 336.0,
         "y": 50,
         "text": "Project menu"
       }
@@ -116,12 +116,12 @@
         "text": "Polyhedra"
       },
       {
-        "x": 224.109375,
+        "x": 223.71875,
         "y": 54,
         "text": "Elements"
       },
       {
-        "x": 451.453125,
+        "x": 451.359375,
         "y": 54,
         "text": "Size"
       }
@@ -134,37 +134,37 @@
   },
   "pairs": {
     "width": 336,
-    "height": 548,
+    "height": 577,
     "display": 420
   },
   "sites": {
     "width": 336,
-    "height": 551,
+    "height": 577,
     "display": 420
   },
   "extent": {
     "width": 336,
-    "height": 313,
+    "height": 289,
     "display": 420
   },
   "appearance": {
     "width": 336,
-    "height": 385,
+    "height": 551,
     "display": 420
   },
   "lattice": {
     "width": 336,
-    "height": 363,
+    "height": 353,
     "display": 420
   },
   "export": {
     "width": 336,
-    "height": 463,
+    "height": 552,
     "display": 420
   },
   "project": {
     "width": 376,
-    "height": 283,
+    "height": 269,
     "display": 420
   },
   "pair-distances": {
@@ -173,8 +173,8 @@
     "display": 680
   },
   "powder": {
-    "width": 426,
-    "height": 652,
+    "width": 656,
+    "height": 696,
     "display": 680
   },
   "phone": {
@@ -184,7 +184,7 @@
     "regions": [
       {
         "x": 318,
-        "y": 62,
+        "y": 61,
         "width": 67,
         "height": 196,
         "number": 1,
@@ -201,8 +201,8 @@
     ]
   },
   "phone-tools": {
-    "width": 314,
-    "height": 566,
+    "width": 336,
+    "height": 725,
     "display": 360
   },
   "tutorial-forsterite-start": {
@@ -266,43 +266,38 @@
     "display": 740
   },
   "tutorial-powder-settings": {
-    "width": 426,
-    "height": 552,
+    "width": 656,
+    "height": 636,
     "display": 680
   },
   "tutorial-powder-sticks": {
-    "width": 426,
-    "height": 552,
+    "width": 656,
+    "height": 636,
     "display": 680
   },
   "tutorial-powder-broadened": {
-    "width": 426,
-    "height": 552,
+    "width": 656,
+    "height": 636,
     "display": 680
   },
   "directions": {
     "width": 336,
-    "height": 245,
+    "height": 272,
     "display": 420
   },
   "reflection": {
-    "width": 1176,
-    "height": 771,
+    "width": 656,
+    "height": 696,
     "display": 680
   },
   "detector": {
-    "width": 426,
-    "height": 652,
+    "width": 656,
+    "height": 696,
     "display": 680
-  },
-  "phone-analysis": {
-    "width": 388,
-    "height": 510,
-    "display": 390
   },
   "radii": {
     "width": 310,
-    "height": 198,
+    "height": 136,
     "display": 420
   }
 }

@@ -109,20 +109,20 @@ async def main():
         assert second['hkl'] == [2,2,2] and second['m'] == 0 and second['family']
         assert abs(second['d']*2-first['d']) < 1e-9
         await capture(page,'planes-222')
-        await shots.choose_tool(page, '#mode-powder')
-        await page.wait_for_function("document.querySelector('#analysis-table th')?.textContent === '2θ (°)' && document.querySelector('#analysis-chart .analysis-profile')")
-        await capture(page,'powder-settings',selectors=['#analysis-window'],display=680)
-        await page.locator('#analysis-fwhm').fill('0')
-        await page.wait_for_function("document.querySelector('#analysis-table tbody tr') && !document.querySelector('#analysis-chart .analysis-profile')")
+        await shots.choose_tool(page, '#mode-diffraction')
+        await page.wait_for_function("document.querySelector('#powder-table th')?.textContent === '2θ (°)' && document.querySelector('#powder-chart .analysis-profile')")
+        await capture(page,'powder-settings',selectors=['#xrd-workspace'],display=680)
+        await page.locator('#powder-fwhm').fill('0')
+        await page.wait_for_function("document.querySelector('#powder-table tbody tr') && !document.querySelector('#powder-chart .analysis-profile')")
         async def select_first(page):
-            await page.locator('#analysis-table tbody tr').first.click()
-            assert '3.256' in await page.locator('#analysis-detail').inner_text()
-        await capture(page,'powder-sticks',selectors=['#analysis-window'],display=680,after_theme=select_first)
-        await page.locator('#analysis-fwhm').fill('0.15')
-        await page.wait_for_function("document.querySelector('#analysis-chart .analysis-profile')")
-        await capture(page,'powder-broadened',selectors=['#analysis-window'],display=680,after_theme=select_first)
+            await page.locator('#powder-table tbody tr').first.click()
+            assert '3.256' in await page.locator('#powder-detail').inner_text()
+        await capture(page,'powder-sticks',selectors=['#xrd-workspace'],display=680,after_theme=select_first)
+        await page.locator('#powder-fwhm').fill('0.15')
+        await page.wait_for_function("document.querySelector('#powder-chart .analysis-profile')")
+        await capture(page,'powder-broadened',selectors=['#xrd-workspace'],display=680,after_theme=select_first)
         async with page.expect_download() as download:
-            await page.locator('#analysis-csv').click()
+            await page.locator('#powder-csv').click()
         data=await download.value
         rows=list(csv.reader(io.StringIO(Path(await data.path()).read_text())))
         assert len(rows)>2 and 'intensity' in ','.join(rows[0]).lower(), rows[:2]

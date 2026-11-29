@@ -53,9 +53,7 @@ Tap **Tools** to reveal the labeled menu shown below, then choose the tool. Its 
 | **Style** | Colors, sphere sizes and individual overrides | [Appearance](./navigation.md#appearance) |
 | **Export** | PNG images and turntable movies | [Saving and exporting](./saving.md) |
 
-When the launcher is short on space, **Overlays** opens Planes, Directions and Symmetry, and **Analysis** opens Distances, Powder, Reflection and Detector. Each group opens a narrow bar to its left. Choose a tool, or press Escape to return to the group.
-
-<ViewerFigure name="phone-analysis" alt="Analysis expanded to the left of the phone Tools menu, with Distances, Powder, Reflection and Detector." />
+When a short window does not have room for every tool icon at once, **Overlays** groups Planes, Directions and Symmetry, and **Analysis** groups Distances and XRD into a narrow bar to the left of the rail. Choose a tool, or press Escape to return to the group.
 
 ## When a control is out of sight
 
