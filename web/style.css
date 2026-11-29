@@ -639,15 +639,43 @@ canvas {
   background: var(--raised);
   padding: 6px 6px 6px 8px;
 }
-.pair-main,
+.pair-rule {
+  container-type: inline-size;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: var(--card-bg);
+  box-shadow: inset 3px 0 0 var(--pair-color);
+  padding: 6px 6px 6px 8px;
+}
 .pair-sub {
   display: flex;
   align-items: center;
   gap: 5px;
 }
 .pair-main {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(46px, 56px) auto minmax(46px, 56px) minmax(90px, 1fr) auto;
+  align-items: center;
   gap: 4px 5px;
+}
+.pair-main .delete-button {
+  justify-self: end;
+}
+@container (max-width: 268px) {
+  .pair-main {
+    grid-template-columns: minmax(46px, 58px) auto minmax(46px, 58px) 1fr auto;
+  }
+  .pair-main .delete-button {
+    grid-column: 5;
+    grid-row: 1;
+  }
+  .pair-main .pair-cutoff {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-left: 0;
+    max-width: none;
+    width: 100%;
+  }
 }
 /* The Bonds/Polyhedra/Opacity row and the cutoff tuner share one grid
    cell: opening the tuner covers the row instead of pushing it down. */
@@ -7099,6 +7127,31 @@ label.ps-well:focus-within,
   appearance: textfield;
 }
 /* Compact inline wells inside Planes / Directions rows */
+.tool-line-head {
+  flex-wrap: nowrap;
+}
+.tool-line-head .ps-well.tool-capfield {
+  flex: 1 1 84px;
+  min-width: 78px;
+}
+.tool-line-head .delete-button {
+  margin-left: auto;
+  flex: none;
+}
+.tool-line-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.tool-line-sub .ps-well.tool-capfield {
+  flex: 1 1 82px;
+  min-width: 74px;
+}
+.tool-line-sub .tool-readout {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .tool-row .ps-well.tool-capfield {
   min-height: 28px;
   padding: 0 6px;
@@ -7110,14 +7163,17 @@ label.ps-well:focus-within,
 }
 .tool-row .ps-well.tool-capfield > input.hkl,
 .tool-row .ps-well.tool-capfield > input.uvw {
-  width: 38px;
+  width: auto;
+  min-width: 38px;
 }
 .tool-row .ps-well.tool-capfield > input.offset,
 .tool-row .ps-well.tool-capfield > input.length {
-  width: 26px;
+  width: auto;
+  min-width: 28px;
 }
 .tool-row .ps-well.tool-capfield > input.origin {
-  width: 50px;
+  width: auto;
+  min-width: 44px;
 }
 /* Responsive Distances grid so 4 inline wells never clip in narrow windows */
 #analysis-form {

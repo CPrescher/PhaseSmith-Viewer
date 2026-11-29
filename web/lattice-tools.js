@@ -1098,7 +1098,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
           renderPlaneList();
           rebuild();
         });
-        const top = make("div", { className: "tool-line" });
+        const top = make("div", { className: "tool-line tool-line-head" });
         top.append(
           show.label,
           colorInput(plane.color, "Plane color", (c) => {
@@ -1107,7 +1107,6 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
             rebuild();
           }),
           captioned(hkl, "(hkl)"),
-          captioned(m, "m"),
           remove,
         );
         const family = chip(
@@ -1174,8 +1173,8 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
         // one full-width slider per line otherwise (never tiny).
         const sliders = make("div", { className: "tool-line" });
         sliders.append(size, opacity);
-        const bottom = make("div", { className: "tool-line" });
-        bottom.append(family.label, readout);
+        const bottom = make("div", { className: "tool-line tool-line-sub" });
+        bottom.append(captioned(m, "m"), family.label, readout);
         row.append(top, numericKeys(hkl, "(hkl)", true), numericKeys(m, "offset m"), sliders, bottom);
         return row;
       }),
@@ -1219,7 +1218,7 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
           renderArrowList();
           rebuild();
         });
-        const top = make("div", { className: "tool-line" });
+        const top = make("div", { className: "tool-line tool-line-head" });
         top.append(
           show.label,
           colorInput(arrow.color, "Arrow color", (c) => {
@@ -1228,13 +1227,12 @@ export function createLatticeTools({ THREE, scene, invalidate, getStructure, get
             rebuild();
           }),
           captioned(uvw, "[uvw]"),
-          captioned(length, "len ×"),
           remove,
         );
         const readout = make("span", { className: "tool-readout" });
         readout.dataset.readout = "arrow";
-        const bottom = make("div", { className: "tool-line" });
-        bottom.append(captioned(origin, "orig"), readout);
+        const bottom = make("div", { className: "tool-line tool-line-sub" });
+        bottom.append(captioned(origin, "orig"), captioned(length, "len ×"), readout);
         row.append(
           top,
           numericKeys(uvw, "[uvw]", true, { fractionalIndices: true }),
