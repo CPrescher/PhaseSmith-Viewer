@@ -6085,7 +6085,7 @@ h3.table-title:has(+ #shell-controls[hidden]) {
     margin-left: 0;
     flex: none;
   }
-  #xrd-panel-detector .detector-angles {
+  #xrd-panel-detector #detector-window:not(.showing-crystal) .detector-angles {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
