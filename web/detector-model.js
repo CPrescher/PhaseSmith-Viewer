@@ -1,4 +1,4 @@
-import { maxScatteringVector, structureFactors } from "./diffraction-engine.js";
+import { electronSaed, maxScatteringVector, structureFactors } from "./diffraction-engine.js";
 // Laboratory +x is the incident beam. Use crystallographic reciprocal units
 // throughout (cycles/Å), so |k_in| = |k_out| = 1/λ.
 import { cross3, dot3, identity, transpose, unitAxis } from "./detector-orientation.js";
@@ -111,6 +111,7 @@ export function detectorModel(
   detector = circularDetector(),
   probe = "xray",
   excitationTol = 0,
+  edOptions = {},
 ) {
   if (!(Number.isFinite(wavelength) && wavelength > 0)) throw Error("Enter a positive wavelength.");
   if (!(Number.isFinite(distance) && distance > 0)) throw Error("Enter a positive detector distance.");
@@ -118,7 +119,7 @@ export function detectorModel(
   const { atoms, inverse } = cell;
   const axis = unitAxis(spindle);
   let basis = matMul(mounting, cell.basis);
-  const maxLength = probe === "neutron" ? Infinity : 2 * maxScatteringVector;
+  const maxLength = probe === "xray" ? 2 * maxScatteringVector : Infinity;
   const reciprocal = (hkl) => [0, 1, 2].map((i) => inverse.reduce((sum, row, j) => sum + row[i] * hkl[j], 0));
   // Bring a requested vector into the rocking plane if the spindle alone
   // cannot reach it. This mounting tilt applies to the entire crystal.
@@ -192,6 +193,13 @@ export function detectorModel(
     target && (points.find((p) => p.hkl.every((v, i) => v === target[i])) ?? addPoint(target));
 
   let tol = Number.isFinite(excitationTol) && excitationTol > 0 ? excitationTol : 0;
+  let edDynamical = edOptions?.dynamical !== false;
+  let edThicknessNm =
+    Number.isFinite(edOptions?.thicknessNm) && edOptions.thicknessNm >= 0 ? Number(edOptions.thicknessNm) : 30;
+  const edMaxBeams =
+    Number.isInteger(edOptions?.maxBeams) && edOptions.maxBeams >= 2 ? edOptions.maxBeams : 80;
+  let lastSaedMeta = { coupledBeams: 0, directIntensity: 1 };
+
   function hit(point, rock, azimuth) {
     return detectorHit(point, labVector(point.g, tilt, rock, azimuth, axis));
   }
@@ -207,11 +215,13 @@ export function detectorModel(
     const within = tol > 0 ? Math.hypot(py, pz) <= detector.radius + 1e-8 : point.radius <= detector.radius + 1e-8;
     return within ? { point, y: py, z: pz } : null;
   }
+  const byHkl = new Map();
+  for (const p of points) byHkl.set(p.hkl.join(","), p);
   const supported = points.filter((p) => p.length <= maxLength);
   const intensities = structureFactors(
     cell,
     supported.map((p) => p.hkl),
-    { probe },
+    { probe, ...(probe === "electron" ? { wavelength } : {}) },
   );
   supported.forEach((point, i) => {
     point.intensity = intensities[i];
@@ -358,8 +368,68 @@ export function detectorModel(
     const sg = excitationError(point, beam);
     return tol > 0 ? sg <= tol : sg <= 0.5e-11 * point.length;
   }
+  function saedSpots(rock, azimuth) {
+    const orient = orientation(rock, azimuth);
+    let foilNormal = labVector([1, 0, 0], tilt, rock, azimuth, axis);
+    if (foilNormal[0] < 0) foilNormal = foilNormal.map((v) => -v);
+    if (foilNormal[0] < 0.15) foilNormal = unitAxis([0.15, foilNormal[1], foilNormal[2]]);
+    const response = electronSaed(
+      { basis: cell.basis, atoms, symmetryOperations: structure.symmetryOperations },
+      {
+        wavelength,
+        orientation: orient,
+        incident: [1, 0, 0],
+        foil_normal: foilNormal,
+        g_max: factorLimit,
+        s_max: tol,
+        thickness_nm: edThicknessNm,
+        dynamical: edDynamical,
+        max_beams: edMaxBeams,
+      },
+    );
+    lastSaedMeta = {
+      coupledBeams: response.coupledBeams ?? 0,
+      directIntensity: response.directIntensity ?? 1,
+    };
+    const projectedList = [];
+    for (const beam of response.beams) {
+      const key = beam.hkl.join(",");
+      let point = byHkl.get(key);
+      if (!point) {
+        point = addPoint(beam.hkl);
+        point.g = matVec(mounting, point.crystalG);
+        byHkl.set(key, point);
+      }
+      const projected = detectorHit(point, beam.g);
+      if (!projected) continue;
+      projected.saedIntensity = beam.intensity;
+      projected.kinematicF2 = beam.f2;
+      projected.xiNm = beam.xiNm ?? null;
+      projected.doubleDiffraction = Boolean(beam.doubleDiffraction);
+      projected.signedExcitationError = beam.sg;
+      projected.excitationError = Math.abs(beam.sg);
+      projectedList.push(projected);
+    }
+    const maxI = projectedList.reduce((m, s) => Math.max(m, s.saedIntensity), 0);
+    for (const s of projectedList) {
+      const rel = maxI > 0 ? s.saedIntensity / maxI : 0;
+      s.relativeIntensity = rel;
+      s.logArea = Math.log1p(999 * rel) / Math.log(1000);
+      s.excitationWeight = Math.max(0.15, Math.min(1, 0.25 + 0.75 * s.logArea));
+    }
+    projectedList.sort(
+      (a, b) =>
+        a.point.hkl[0] - b.point.hkl[0] ||
+        a.point.hkl[1] - b.point.hkl[1] ||
+        a.point.hkl[2] - b.point.hkl[2],
+    );
+    return projectedList;
+  }
   function spots(rock, azimuth) {
     setAzimuth(azimuth);
+    if (probe === "electron" && !searchOnly && tol > 0) {
+      return saedSpots(rock, azimuth);
+    }
     const beam = beamInMountedFrame(rock);
     const list = [];
     for (const point of allowed) {
@@ -456,6 +526,19 @@ export function detectorModel(
     },
     setExcitationTol(nextTol) {
       tol = Number.isFinite(nextTol) && nextTol > 0 ? nextTol : 0;
+    },
+    get dynamical() {
+      return edDynamical;
+    },
+    get thicknessNm() {
+      return edThicknessNm;
+    },
+    get lastSaedMeta() {
+      return lastSaedMeta;
+    },
+    setEdOptions(next = {}) {
+      if (typeof next.dynamical === "boolean") edDynamical = next.dynamical;
+      if (Number.isFinite(next.thicknessNm) && next.thicknessNm >= 0) edThicknessNm = Number(next.thicknessNm);
     },
     searchOnly,
   };

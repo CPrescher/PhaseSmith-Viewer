@@ -43,6 +43,12 @@ export function createDetectorWindow({
   enableTripletSelection($("hkl"));
   const indexKeys = numericKeys($("hkl"), "(hkl)", true, { onDone: () => $("form").requestSubmit() });
   $("form").append(indexKeys);
+  if ($("zone")) {
+    enableTripletSelection($("zone"));
+    $("zone-form")?.append(
+      numericKeys($("zone"), "[uvw]", true, { onDone: () => $("zone-form").requestSubmit() }),
+    );
+  }
   for (const id of ["axis", "matrix"]) {
     const field = $(id);
     field.closest("label").after(numericKeys(field, id === "axis" ? "Scan axis" : "Matrix", true,
@@ -61,6 +67,7 @@ export function createDetectorWindow({
   const currentProbe = () => radiation?.probe ?? "xray";
   let edBeta = 0;
   let edTiltMode = "pad"; // "pad" | "sliders"
+  let edDynamical = true;
   let savedNonElectronDistance = "100";
   let savedElectronDistance = "2500";
   let savedNonElectronMount = null; // { mounting, customMount, spindle, tilt }
@@ -118,6 +125,14 @@ export function createDetectorWindow({
     const val = Number($("relrod")?.value ?? 0.02);
     return Number.isFinite(val) && val > 0 ? val : 0;
   };
+  const currentThicknessNm = () => {
+    const val = Number($("thickness")?.value ?? 30);
+    return Number.isFinite(val) && val >= 0 ? val : 30;
+  };
+  let panel = null,
+    pendingCalibration = null,
+    calibrationVersion = 0,
+    previousGeometry, activeCalibration = null;
   function syncEdControls() {
     const isElectron = currentProbe() === "electron";
     if (win) win.dataset.probe = currentProbe();
@@ -133,6 +148,8 @@ export function createDetectorWindow({
     if (slidersWrap) slidersWrap.hidden = edTiltMode !== "sliders";
     $("ed-mode-pad")?.setAttribute("aria-pressed", String(edTiltMode === "pad"));
     $("ed-mode-sliders")?.setAttribute("aria-pressed", String(edTiltMode === "sliders"));
+    $("ed-dynamical")?.setAttribute("aria-pressed", String(edDynamical));
+    $("ed-kinematical")?.setAttribute("aria-pressed", String(!edDynamical));
     if (!isElectron) stopEdTiltLoop();
     const navRow = win.querySelector(".detector-navigation");
     if (navRow) navRow.hidden = isElectron;
@@ -142,11 +159,28 @@ export function createDetectorWindow({
     if (animWrap) animWrap.hidden = isElectron;
     const ringWrap = $("ring")?.closest("label");
     if (ringWrap) ringWrap.hidden = isElectron;
+    const syncRangeFill = (el) => {
+      if (!el) return;
+      const min = Number(el.min) || 0;
+      const max = Number(el.max) || 100;
+      const val = Number(el.value);
+      const pct = max > min && Number.isFinite(val) ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+      el.style.setProperty("--fill", `${pct.toFixed(1)}%`);
+    };
+    const relrodEl = $("relrod");
+    syncRangeFill(relrodEl);
     const relrodOut = $("relrod-value");
     if (relrodOut) {
-      const tol = Number($("relrod")?.value ?? 0.02);
+      const tol = Number(relrodEl?.value ?? 0.02);
       relrodOut.textContent = tol > 0 ? `${tol.toFixed(3)} Å⁻¹` : "Exact";
     }
+    const thickEl = $("thickness");
+    syncRangeFill(thickEl);
+    const thickOut = $("thickness-value");
+    if (thickOut) {
+      thickOut.textContent = `${Math.round(currentThicknessNm())} nm`;
+    }
+    syncViewCaption();
   }
   let lastDetectorProbe = currentProbe();
   let pendingProbeTransition = null;
@@ -158,10 +192,6 @@ export function createDetectorWindow({
       ? `Wavelength λ = ${wl} Å (locked by PONI calibration)`
       : `Wavelength λ = ${wl} Å (set in the Diffraction radiation bar)`;
   }
-  let panel = null,
-    pendingCalibration = null,
-    calibrationVersion = 0,
-    previousGeometry, activeCalibration = null;
   let animationFrame = 0,
     animationGoal = null;
   $("animate").checked = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -231,12 +261,29 @@ export function createDetectorWindow({
       return "";
     }
   }
+  function syncViewCaption() {
+    const cap = $("view-caption");
+    const edLegend = $("ed-legend");
+    if (edLegend) {
+      edLegend.hidden = Boolean(panel) || currentProbe() !== "electron" || !edDynamical;
+    }
+    if (!cap) return;
+    if (panel) {
+      cap.textContent = "File pixels · column right, row down · first center (0, 0)";
+      return;
+    }
+    cap.textContent =
+      currentProbe() === "electron"
+        ? "Viewed from sample toward detector · Drag to tilt α / β"
+        : "Viewed from sample toward detector";
+  }
   function redrawDetector() {
     if (model)
       drawDetector($("image"), model.detector, spots, chosen, currentProbe() !== "electron" && $("ring").checked, select, {
         distance: model.distance,
         wavelength: model.wavelength,
         zoneAxis: currentProbe() === "electron" ? currentZoneAxisText() : "",
+        dynamical: currentProbe() === "electron" && edDynamical,
       });
   }
   for (const button of win.querySelectorAll("[data-detector-view]")) {
@@ -331,20 +378,33 @@ export function createDetectorWindow({
       tracked = spot.point;
       const p = spot.point;
       $("spots").value = p.hkl.join(" ");
-      $("detail").textContent =
-        "2θ = " +
-        p.twoTheta.toFixed(3) +
-        "° · d = " +
-        (1 / p.length).toFixed(4) +
-        " Å · " +
-        (panel
-          ? "column " + spot.col.toFixed(2) + " · row " + spot.row.toFixed(2)
-          : "y = " + millimeters(spot.y) + " mm · z = " + millimeters(spot.z) + " mm") +
-        " · |F|² = " +
-        Number(p.intensity.toPrecision(4)) +
-        " (" +
-        Number((p.relativeIntensity * 100).toPrecision(3)) +
-        "%)";
+      const posText = panel
+        ? "column " + spot.col.toFixed(2) + " · row " + spot.row.toFixed(2)
+        : "y = " + millimeters(spot.y) + " mm · z = " + millimeters(spot.z) + " mm";
+      if (spot.saedIntensity != null) {
+        const sgVal = spot.signedExcitationError ?? spot.excitationError ?? 0;
+        const sgStr = `${sgVal >= 0 ? "+" : "−"}${Math.abs(sgVal).toFixed(4)} Å⁻¹`;
+        const incPct = Number((spot.saedIntensity * 100).toPrecision(3));
+        const relPct = Number(((spot.relativeIntensity ?? 0) * 100).toPrecision(3));
+        const dynPart = spot.doubleDiffraction
+          ? " · Double diffraction (kinematically forbidden, |Fₑ|² = 0)"
+          : ` · ξ_g = ${spot.xiNm != null ? Number(spot.xiNm.toPrecision(3)) + " nm" : "∞"} · |Fₑ|² = ${Number((spot.kinematicF2 ?? 0).toPrecision(4))} Å²`;
+        $("detail").textContent =
+          `2θ = ${p.twoTheta.toFixed(3)}° · d = ${(1 / p.length).toFixed(4)} Å · ${posText} · I = ${incPct}% inc (${relPct}% max) · s_g = ${sgStr}${dynPart}`;
+      } else {
+        $("detail").textContent =
+          "2θ = " +
+          p.twoTheta.toFixed(3) +
+          "° · d = " +
+          (1 / p.length).toFixed(4) +
+          " Å · " +
+          posText +
+          " · |F|² = " +
+          Number(p.intensity.toPrecision(4)) +
+          " (" +
+          Number((p.relativeIntensity * 100).toPrecision(3)) +
+          "%)";
+      }
       onPeak({ twoTheta: p.twoTheta, wavelength: model.wavelength });
       onActive(p.hkl, "detector", { twoTheta: p.twoTheta, d: 1 / p.length });
     } else {
@@ -380,13 +440,22 @@ export function createDetectorWindow({
     $("spots").disabled = !spots.length;
     const selected =
       spots.find((s) => s.point === prefer) ?? (model.excitationTol > 0 ? null : spots[0] ?? null);
+    const saedSuffix =
+      isElectron && model.excitationTol > 0
+        ? edDynamical
+          ? ` · Dynamical Bloch-wave (${model.lastSaedMeta?.coupledBeams ?? 0} coupled beams, t = ${Math.round(model.thicknessNm)} nm).`
+          : ` · Kinematical thin-foil sinc² (t = ${Math.round(model.thicknessNm)} nm).`
+        : ".";
     $("status").textContent =
       message ||
       (spots.length
         ? (snapped ? "Snapped · " : "") +
           spots.length +
           (spots.length === 1 ? " spot" : " spots") +
-          " on the detector."
+          " on the detector" +
+          saedSuffix
+        : isElectron
+        ? "No spots within the active relrod cutoff at this tilt."
         : "No spots at this angle. Marks on the rotation slider show observable reflections.");
     select(message && prefer && selected?.point !== prefer ? null : selected);
     if (!chosen) $("spots").selectedIndex = -1;
@@ -421,6 +490,7 @@ export function createDetectorWindow({
         geometry(),
         currentProbe(),
         currentExcitationTol(),
+        { dynamical: edDynamical, thicknessNm: currentThicknessNm() },
       ),
     );
   }
@@ -438,11 +508,7 @@ export function createDetectorWindow({
         ? "Predicted diffraction spots in calibrated image pixel coordinates"
         : "Diffraction spots viewed from the sample toward the detector",
     );
-    $("view-caption").textContent = panel
-      ? "File pixels · column right, row down · first center (0, 0)"
-      : currentProbe() === "electron"
-      ? "Viewed from sample toward detector · Drag to tilt α / β"
-      : "Viewed from sample toward detector";
+    syncViewCaption();
     $("axis-caption").textContent =
       currentProbe() === "electron"
         ? "Double-tilt +α (Z) & +β (Y)"
@@ -463,11 +529,18 @@ export function createDetectorWindow({
       : "No allowed reflections reach this detector in the scan";
     const limitNote = model.resolutionCapped && model.dMin
       ? ` (capped at d ≥ ${model.dMin.toFixed(2)} Å)`
-      : model.probe !== "neutron" && model.gMax > 2 * maxScatteringVector
+      : model.probe === "xray" && model.gMax > 2 * maxScatteringVector
       ? " (form-factor limit)"
       : "";
     $("scope").textContent = model.searchOnly
       ? "Single-reflection search. Increase the wavelength or detector distance to scan the full detector."
+      : model.probe === "electron"
+      ? coverage +
+        " · 2θ coverage to " +
+        model.maxAngle.toFixed(2) +
+        "°" +
+        limitNote +
+        " · Lobato–Van Dyck (2014) electron factors. Dashed halo marks dynamical double diffraction."
       : coverage +
         " · 2θ coverage to " +
         model.maxAngle.toFixed(1) +
@@ -556,8 +629,8 @@ export function createDetectorWindow({
           "This reflection lands " +
           p.radius.toFixed(1) +
           " mm from the center, outside the detector. Reduce the distance.";
-      else if (currentProbe() !== "neutron" && p.length > 2 * maxScatteringVector)
-        message = `This reflection is outside the ${currentProbe() === "electron" ? "electron" : "X-ray"} form-factor range.`;
+      else if (currentProbe() === "xray" && p.length > 2 * maxScatteringVector)
+        message = "This reflection is outside the X-ray form-factor range.";
       else if (!p.angles.length && !p.continuous)
         message = "This reflection has no crossing about the selected scan axis.";
       else if (!model.intensity(p))
@@ -1387,6 +1460,28 @@ export function createDetectorWindow({
       render(chosen?.point);
     });
   });
+  $("thickness")?.addEventListener("input", () => {
+    syncEdControls();
+    if (!model || !isActive()) return;
+    safely(() => {
+      model.setEdOptions({ thicknessNm: currentThicknessNm() });
+      message = "";
+      render(chosen?.point);
+    });
+  });
+  const setSaedMode = (nextDynamical) => {
+    edDynamical = nextDynamical;
+    syncEdControls();
+    syncViewCaption();
+    if (!model || !isActive()) return;
+    safely(() => {
+      model.setEdOptions({ dynamical: edDynamical });
+      message = "";
+      render(chosen?.point);
+    });
+  };
+  $("ed-dynamical")?.addEventListener("click", () => setSaedMode(true));
+  $("ed-kinematical")?.addEventListener("click", () => setSaedMode(false));
   syncEdControls();
   $("ring").onchange = redrawDetector;
   $("save").onclick = async () => {
@@ -1437,7 +1532,8 @@ export function createDetectorWindow({
         camera:{...sphereCamera.view}, ring:$("ring").checked, link:Boolean($("link")?.checked),
         pointSize:$("point-size").value, animate:$("animate").checked,
         wedge:$("wedge").open, from:$("from").value, to:$("to").value, cone:$("cone").value,
-        edBeta, edTiltMode, zone:$("zone")?.value ?? "1 0 0", relrod:$("relrod")?.value ?? "0.02",
+        edBeta, edTiltMode, edDynamical, thickness:$("thickness")?.value ?? "30",
+        zone:$("zone")?.value ?? "1 0 0", relrod:$("relrod")?.value ?? "0.02",
         savedElectronDistance, savedNonElectronDistance};
     },
     restoreState(state) {
@@ -1452,10 +1548,12 @@ export function createDetectorWindow({
       lastDetectorProbe = currentProbe();
       edBeta = Number.isFinite(state?.edBeta) ? state.edBeta : 0;
       edTiltMode = state?.edTiltMode === "sliders" ? "sliders" : "pad";
+      edDynamical = state?.edDynamical !== false;
       savedElectronDistance = typeof state?.savedElectronDistance === "string" ? state.savedElectronDistance : "2500";
       savedNonElectronDistance = typeof state?.savedNonElectronDistance === "string" ? state.savedNonElectronDistance : "100";
       if ($("zone")) $("zone").value = typeof state?.zone === "string" ? state.zone : "1 0 0";
       if ($("relrod")) $("relrod").value = state?.relrod != null ? String(state.relrod) : "0.02";
+      if ($("thickness")) $("thickness").value = state?.thickness != null ? String(state.thickness) : "30";
       syncEdControls();
       closedRotation = null;
       model = activeCalibration = pendingCalibration = panel = null;

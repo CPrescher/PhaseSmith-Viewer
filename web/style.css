@@ -3267,8 +3267,9 @@ body:has(.analysis-window[open], #reflection-explorer[open], #xrd-workspace:not(
 }
 .detector-file-label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   font-size: 12px;
   color: var(--muted);
   min-width: 0;
@@ -5796,7 +5797,25 @@ h3.table-title:has(+ #shell-controls[hidden]) {
   .xrd-head {
     gap: 3px 6px;
     padding: 4px 6px;
-    padding-right: calc(var(--touch) + 8px);
+  }
+  .xrd-head .xrd-tabs {
+    margin-right: calc(var(--touch) * 2 + 6px);
+  }
+  .xrd-head .radiation-energy,
+  .xrd-head .active-hkl-meta {
+    display: none;
+  }
+  .xrd-head .radiation-bar {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .xrd-head .radiation-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .xrd-head #radiation-preset {
+    max-width: 112px;
   }
   #xrd-panel-reflection #reflection-explorer {
     padding: 6px 10px 8px;
@@ -5876,23 +5895,82 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 .detector-zone-presets button:hover {
   border-color: var(--accent);
 }
+.detector-ed-physics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+  padding-top: 5px;
+  border-top: 1px solid var(--hairline);
+}
+.detector-saed-mode {
+  margin-left: 0 !important;
+  background: var(--panel) !important;
+}
 .detector-relrod {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   color: var(--muted);
-  margin-left: auto;
+  white-space: nowrap;
 }
 .detector-relrod input[type="range"] {
-  width: 96px;
+  width: 72px;
+  min-width: 0;
+}
+.detector-ed-bar input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(
+    to right,
+    var(--slider-fill, var(--accent)) var(--fill, 0%),
+    color-mix(in srgb, var(--control-border) 50%, var(--panel)) var(--fill, 0%)
+  );
+}
+.detector-ed-bar input[type="range"]::-moz-range-track {
+  background: color-mix(in srgb, var(--control-border) 50%, var(--panel));
 }
 .detector-relrod output {
-  min-width: 64px;
+  min-width: 52px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--text);
   font-size: 12px;
+}
+svg .double-diffraction-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.1px;
+  stroke-dasharray: 2 1.8;
+  pointer-events: none;
+}
+.double-diff-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.3px dashed var(--accent);
+  background: radial-gradient(circle, var(--analysis-pair-1) 0 42%, transparent 48%);
+  vertical-align: -1.5px;
+  box-sizing: border-box;
+}
+.double-diff-caption {
+  color: var(--text);
+}
+.detector-views .detector-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 0 6px;
+}
+.detector-views .detector-footer .ewald-hint {
+  padding: 0 8px;
+}
+#xrd-panel-detector .detector-views .detector-footer {
+  padding: 4px 0 8px;
+}
+#xrd-panel-detector .detector-views .detector-footer .ewald-hint {
+  padding: 0 10px;
 }
 .detector-ed-tilt {
   order: 4;
@@ -5900,6 +5978,7 @@ h3.table-title:has(+ #shell-controls[hidden]) {
   gap: 8px;
   margin: 6px 0 4px;
 }
+.detector-ed-legend[hidden],
 .detector-ed-tilt[hidden],
 .detector-ed-pad-wrap[hidden],
 .detector-ed-sliders[hidden],
@@ -6426,6 +6505,10 @@ h3.table-title:has(+ #shell-controls[hidden]) {
 @media (max-height: 500px) and (min-width: 600px) {
   .xrd-head {
     padding-right: calc(var(--touch) + 12px);
+    scrollbar-width: none;
+  }
+  .xrd-head::-webkit-scrollbar {
+    display: none;
   }
   .xrd-head .xrd-close {
     background: var(--panel);
@@ -6493,9 +6576,23 @@ h3.table-title:has(+ #shell-controls[hidden]) {
     flex-wrap: nowrap;
     gap: 6px;
   }
+  #xrd-panel-detector #detector-window:not(.showing-crystal) .detector-actions:not(.detector-navigation) {
+    order: 3;
+    gap: 4px 6px;
+  }
+  #xrd-panel-detector #detector-window:not(.showing-crystal) .detector-angles {
+    order: 4;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+  }
   #xrd-panel-detector #detector-window:not(.showing-crystal) .detector-angles input[type="range"] {
     min-height: 32px;
     height: 32px;
+  }
+  #xrd-panel-detector #detector-window:not(.showing-crystal) .detector-navigation > label {
+    order: 5;
+    min-height: 28px;
+    font-size: 12px;
   }
   #xrd-panel-detector #detector-window:not(.showing-crystal) #detector-crossings {
     margin-top: -6px;
@@ -7574,7 +7671,8 @@ label.ps-well:focus-within,
   min-height: 36px;
   align-self: center;
 }
-#detector-form label.ps-well.detector-hkl-well > input {
+#detector-form label.ps-well.detector-hkl-well > input,
+#detector-zone-form label.ps-well.detector-zone-well > input {
   width: 100%;
   min-width: 0;
   padding: 2px 0;

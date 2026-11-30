@@ -80,6 +80,17 @@ export function numericKeys(input, caption, withSpace = false, {
     if (event.key === "Enter" && !nativeEnter) {
       event.preventDefault();
       finish();
+    } else if (
+      !number &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      (event.key === "Home" || event.key === "End")
+    ) {
+      const pos = event.key === "Home" ? 0 : input.value.length;
+      if (!event.shiftKey && input.selectionStart === pos && input.selectionEnd === pos) {
+        event.preventDefault();
+      }
     }
   });
   if (!touch) return keys;
@@ -124,9 +135,16 @@ export function numericKeys(input, caption, withSpace = false, {
       }
       return;
     }
+    const scrollPositions = [];
+    for (let el = input.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight) scrollPositions.push([el, el.scrollTop]);
+    }
     const end = input.selectionEnd;
     const start = backspace && input.selectionStart === end ? Math.max(0, end - 1) : input.selectionStart;
     input.setRangeText(text, start, end, "end");
+    for (const [el, top] of scrollPositions) {
+      if (el.scrollTop !== top) el.scrollTop = top;
+    }
     edited = true;
     input.dispatchEvent(new InputEvent("input", {
       bubbles: true, inputType: backspace ? "deleteContentBackward" : "insertText", data: backspace ? null : text,

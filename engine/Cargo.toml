@@ -8,7 +8,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 nalgebra = "0.35"
-phasesmith-io = { git = "https://github.com/CPrescher/PhaseSmith.git", rev = "d94cd17155d04b2cc29b1487fe635dcb526e27ce" }
-phasesmith-crystallography = { git = "https://github.com/CPrescher/PhaseSmith.git", rev = "d94cd17155d04b2cc29b1487fe635dcb526e27ce" }
+phasesmith-io = { git = "https://github.com/CPrescher/PhaseSmith.git", rev = "2f7af39c4de2e96ec3e3159be305a51f744012d4" }
+phasesmith-crystallography = { git = "https://github.com/CPrescher/PhaseSmith.git", rev = "2f7af39c4de2e96ec3e3159be305a51f744012d4" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## [v1.5.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.5.0) · 2026-11-30
+
+### Added
+
+- **Physically accurate Electron Diffraction (PhaseSmith engine)**:
+  - Replaced approximate Waasmaier–Kirfel Mott–Bethe finite differences with native **Lobato–Van Dyck (2014)** relativistic Dirac–Fock neutral-atom elastic electron scattering factors ($Z = 1\dots 103$, `H`..`Lr`), relativistic Lorentz $\gamma = 1 + eU/(m_e c^2)$ scaling, and unrestricted high-angle $s > 6\text{ Å}^{-1}$ evaluation.
+  - **Many-beam Bloch-wave dynamical SAED in Detector**: added **Dynamical** (Hermitian Bloch-wave) vs. **Kinematical** ($\operatorname{sinc}^2(\pi t s_g)$) toggle and physical **Thickness $t$** (`2–200 nm`) slider in Electron mode, capturing dynamical double diffraction (e.g. `Si (002)` on `[110]`, highlighted with a dashed halo and dedicated Detector footer legend), Gjønnes–Moodie dynamical extinctions (e.g. `Si (020)` on `[001]`), pendellösung oscillations, and two-beam extinction distance $\xi_g$ readouts.
+  - **Blackman two-beam powder electron correction**: added optional crystallite **Thickness** (`nm`) in **Powder settings** when Electron is selected.
+
+### Fixed
+
+- **Reflection Explorer probe units and model notes**: atom/group scattering detail lines and model descriptions in **Reflection** now display probe-appropriate units (`e`, `fm`, `Å`) and scattering models instead of hardcoded X-ray text.
+- **SAED Ewald selection & `Zone [uvw]` field**: selected SAED spots (including kinematically forbidden double-diffraction spots) now highlight on the Ewald sphere, SAED basis labels avoid colliding with `+y` / `+z` axis markers, and `Zone [uvw]` is right-aligned with full-triplet click/double-click selection and touch keypad support.
 
 ## [v1.4.0](https://github.com/CPrescher/PhaseSmith-Viewer/releases/tag/v1.4.0) · 2026-11-29
 

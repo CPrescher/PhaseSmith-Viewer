@@ -57,7 +57,7 @@ Here **s = sin(θ)/λ = 1/(2d)**, the structure-factor intensity contribution is
 Three scattering probes are supported:
 - **X-ray:** Neutral-atom Waasmaier–Kirfel atomic form factors *fⱼ(s)* (in electrons, valid for *s ≤ 6 Å⁻¹*) with the unpolarized powder Lorentz–polarization factor `LP = (1 + cos² 2θ) / (sin² θ cos θ)`.
 - **Neutron:** Constant bound coherent nuclear scattering lengths *b_c* (in `fm`, distinguishing `H` at −3.74 fm and `D`/`H-2` at +6.67 fm) with the constant-wavelength neutron Lorentz factor `L = 1 / (sin² θ cos θ)`.
-- **Electron:** Neutral-atom Mott–Bethe electron atomic form factors *fₑ(s) = [Z − fₓ(s)] / (8π² a₀ s²)* (in `Å`, with smooth *s → 0* limit) and unpolarized Lorentz factor. In **Detector**, Electron mode simulates kinematical thin-foil SAED patterns using a relrod excitation-error tolerance *|s_g| ≤ s_max*.
+- **Electron:** Neutral-atom Lobato–Van Dyck (2014) relativistic Dirac–Fock elastic electron scattering factors *fₑ(s)* (in `Å`, valid for all *s ≥ 0* with exact Rutherford asymptotics) scaled by the relativistic Lorentz factor *γ = 1 + eU / (mₑc²)* (CODATA 2022). **Powder** applies the constant-wavelength Lorentz factor `L = 1 / (sin² θ cos θ)` with an optional **Blackman two-beam** dynamical crystallite-thickness correction *C(A_g)*. In **Detector**, Electron mode simulates thin-foil SAED patterns using either coupled **many-beam Hermitian Bloch-wave dynamical diffraction** (capturing double diffraction, Gjønnes–Moodie dynamical extinctions, and pendellösung thickness oscillations) or **kinematical thin-foil** `sinc²(π t s_g)` shape factors.
 
 The powder calculation sums contributions at the same spacing and includes Friedel mates and multiplicity. Powder profiles support constant-FWHM **Gaussian** broadening or area-conserving **Thompson–Cox–Hastings (TCH) pseudo-Voigt** broadening (*U, V, W, X, Y*).
 
@@ -65,7 +65,7 @@ The displacement factor **Tⱼ** is exp(−8π²Uᵢₛₒs²) for isotropic dis
 
 In **Style**, enable **50% displacement ellipsoids** to show the probability ellipsoid from the CIF displacement parameters. Positive isotropic values draw a sphere at that probability. Sites without usable values retain their ordinary sphere.
 
-The intensity model omits anomalous scattering, dynamical multiple scattering, preferred orientation, absorption, and instrumental effects. Integrated line intensities are normalized to a maximum of 100; the displayed profile is normalized separately. These are model values, not absolute measured intensities.
+The intensity model omits X-ray anomalous scattering, inelastic thermal diffuse / plasmon absorption, preferred orientation, and instrumental aberrations. Integrated powder line intensities are normalized to a maximum of 100; the displayed profile is normalized separately. These are model values, not absolute measured intensities.
 
 ## Symmetry and source data
 

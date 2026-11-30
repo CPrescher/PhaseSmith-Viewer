@@ -777,12 +777,13 @@ export function createReflectionExplorer({
     $("reflection-atom").value = String(index);
     $("reflection-group").value = String(group.index);
     const frac = selectedPosition();
+    const u = currentUnit();
     const details = rayMode() ? [
       `(${frac.map(format).join(", ")}) · fractional coordinates`,
       result.hkl.map((h, i) => `${h} × ${format(frac[i])}`).join(" + ") + ` = ${format(selectedDepth())}`,
-      `Phase = ${degrees(atom.cycles)} · occupancy × f = ${format(atom.amplitude)} e`,
+      `Phase = ${degrees(atom.cycles)} · occupancy × f = ${format(atom.amplitude)} ${u}`,
     ] : [
-      `${groupName(group)} at ${degrees(group.cycles)} · combined amplitude ${format(Math.hypot(group.real, group.imaginary))} e`,
+      `${groupName(group)} at ${degrees(group.cycles)} · combined amplitude ${format(Math.hypot(group.real, group.imaginary))} ${u}`,
     ];
     $("reflection-atom-detail").replaceChildren(...details.map(value => {
       const paragraph = document.createElement("p");
@@ -921,6 +922,15 @@ export function createReflectionExplorer({
         return invariant && Math.abs(shift - Math.round(shift)) > 1e-7;
       });
       const u = currentUnit();
+      const modelNoteEl = dialog.querySelector(".reflection-model-note");
+      if (modelNoteEl) {
+        modelNoteEl.textContent =
+          result.probe === "electron"
+            ? "One symmetry-expanded cell · relativistic Lobato–Van Dyck (2014) neutral-atom electron factors (Å) · occupancy & CIF displacement parameters included. Boundary copies share a single contribution."
+            : result.probe === "neutron"
+            ? "One symmetry-expanded cell · bound coherent nuclear scattering lengths b_c (fm, H vs D distinct) · occupancy & CIF displacement parameters included. Boundary copies share a single contribution."
+            : "One symmetry-expanded cell · neutral-atom Waasmaier–Kirfel X-ray factors (e) · occupancy & CIF displacement parameters included · anomalous scattering omitted. Boundary copies share a single contribution.";
+      }
       $("reflection-summary").textContent = symmetryAbsent
         ? "Systematic absence: a space-group operation preserves this reciprocal vector and shifts its phase. The contributions cancel."
         : result.f2 <= result.scale ** 2 * 1e-12

@@ -25,10 +25,10 @@ export const RADIATION_PRESETS_BY_PROBE = Object.freeze({
     Object.freeze({ id: "n-240", label: "Cold 2.40", wavelength: 2.400 }),
   ]),
   electron: Object.freeze([
-    Object.freeze({ id: "e-200kv", label: "200 kV", wavelength: 0.0250793 }),
-    Object.freeze({ id: "e-300kv", label: "300 kV", wavelength: 0.0196875 }),
-    Object.freeze({ id: "e-100kv", label: "100 kV", wavelength: 0.0370144 }),
-    Object.freeze({ id: "e-80kv", label: "80 kV", wavelength: 0.0417572 }),
+    Object.freeze({ id: "e-200kv", label: "200 kV", wavelength: 0.02507934 }),
+    Object.freeze({ id: "e-300kv", label: "300 kV", wavelength: 0.01968749 }),
+    Object.freeze({ id: "e-100kv", label: "100 kV", wavelength: 0.03701437 }),
+    Object.freeze({ id: "e-80kv", label: "80 kV", wavelength: 0.04175716 }),
   ]),
 });
 
@@ -52,10 +52,10 @@ export const keV = (lambda) => 12.398420 / lambda;
 /** Neutron kinetic energy in meV for a wavelength in Å (h² / 2mₙ = 81.80421 meV·Å²). */
 export const neutronMeV = (lambda) => 81.80421 / (lambda * lambda);
 
-/** Relativistic electron accelerating voltage in kV for a wavelength in Å. */
+/** Relativistic electron accelerating voltage in kV for a wavelength in Å (CODATA 2022). */
 export const electronKV = (lambda) => {
-  const pc = 12.39841984 / lambda;
-  const mc2 = 510.99895;
+  const pc = 12.398419843320026 / lambda;
+  const mc2 = 510.99895069;
   return Math.hypot(pc, mc2) - mc2;
 };
 

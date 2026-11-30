@@ -90,17 +90,18 @@ export function distanceDistribution(structure, { rMin = 0, rMax = 6, tolerance 
  */
 export function powderPattern(
   structure,
-  { wavelength = 1.5406, twoThetaMin = 5, twoThetaMax = 90, probe = "xray" } = {},
+  { wavelength = 1.5406, twoThetaMin = 5, twoThetaMax = 90, probe = "xray", thickness = 0 } = {},
 ) {
   inRange(wavelength, 0.005, 10, "Wavelength (Å)");
   inRange(twoThetaMin, 0.01, 170, "Minimum 2θ (°)");
   inRange(twoThetaMax, 0.05, 170, "Maximum 2θ (°)");
   if (twoThetaMin >= twoThetaMax) throw Error("Maximum 2θ must exceed minimum 2θ.");
+  const thicknessNm = probe === "electron" && thickness !== undefined ? inRange(Number(thickness), 0, 500, "Thickness (nm)") : 0;
   const { atoms, basis, inverse } = analysisCell(structure);
 
   const qMax = (2 * Math.sin((twoThetaMax * Math.PI) / 360)) / wavelength;
-  if (probe !== "neutron" && qMax / 2 > maxScatteringVector) {
-    throw Error("PhaseSmith atomic form factors require sin(θ)/λ ≤ 6 Å⁻¹. Reduce maximum 2θ or increase wavelength.");
+  if (probe === "xray" && qMax / 2 > maxScatteringVector) {
+    throw Error("PhaseSmith X-ray form factors require sin(θ)/λ ≤ 6 Å⁻¹. Reduce maximum 2θ or increase wavelength.");
   }
   const qMin = (2 * Math.sin((twoThetaMin * Math.PI) / 360)) / wavelength;
   const limits = [0, 1, 2].map((i) => Math.floor(Math.hypot(...basis.map((row) => row[i])) * qMax + 1e-9));
@@ -114,7 +115,7 @@ export function powderPattern(
     const intensities = structureFactors(
       { atoms, basis },
       batch.map((line) => line.hkl),
-      { powder_wavelength: wavelength, probe },
+      { powder_wavelength: wavelength, probe, ...(thicknessNm > 0 ? { thickness_nm: thicknessNm } : {}) },
     );
     batch.forEach((line, i) => {
       if (!intensities[i]) return;
@@ -151,7 +152,7 @@ export function powderPattern(
   const max = rows.reduce((m, row) => Math.max(m, row.intensity), 0);
   if (rows.length > 8000) throw Error("Too many powder lines to plot; narrow the 2θ range.");
   rows.forEach(row => row.intensity = 100 * row.intensity / max);
-  return { rows, wavelength, twoThetaMin, twoThetaMax, probe };
+  return { rows, wavelength, twoThetaMin, twoThetaMax, probe, thickness: thicknessNm };
 }
 
 /** Thompson–Cox–Hastings pseudo-Voigt FWHM (deg 2θ) and mixing parameter η. */

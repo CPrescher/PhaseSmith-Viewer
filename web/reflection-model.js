@@ -8,7 +8,7 @@ export function reflection(structure, hkl, wavelength = 1.5406, probe = "xray") 
   const { atoms, basis, inverse } = analysisCell(structure);
   const g = [0, 1, 2].map(i => inverse[0][i] * hkl[0] + inverse[1][i] * hkl[1] + inverse[2][i] * hkl[2]);
   const length = Math.hypot(...g);
-  const result = structureFactors({ basis, atoms }, [hkl], { detail: true, probe });
+  const result = structureFactors({ basis, atoms }, [hkl], { detail: true, probe, wavelength });
   const d = result.d;
   let re = 0, im = 0, scale = 0;
   const contributions = atoms.map((atom, index) => {

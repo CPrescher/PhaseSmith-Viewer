@@ -16,8 +16,9 @@ function line(svg, a, b, style) {
 function circle(svg, p, r, style) {
   return element(svg, "circle", { cx: p[0], cy: p[1], r, class: style });
 }
-function spotRadius(point, min, max) {
-  return Math.sqrt(min * min + point.logArea * (max * max - min * min));
+function spotRadius(item, min, max) {
+  const logArea = item.logArea ?? item.point?.logArea ?? 0;
+  return Math.sqrt(min * min + logArea * (max * max - min * min));
 }
 function label(svg, x, y, text, style = "") {
   return element(svg, "text", { x, y, class: style }, text);
@@ -146,9 +147,18 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
   }
   const alongBeam = Math.hypot(origin[0] - center[0], origin[1] - center[1]) < 1;
   if (!alongBeam) arrow(svg, center, origin, "incident");
+  const styleDoubleDiffRing = (ringEl) => {
+    ringEl.style.fill = "none";
+    ringEl.style.stroke = "var(--accent)";
+    ringEl.style.strokeWidth = "1.1";
+    ringEl.style.strokeDasharray = "2 1.8";
+    ringEl.style.pointerEvents = "none";
+    return ringEl;
+  };
   const drawCrossing = (spot, p, style) => {
-    const r = spotRadius(spot.point, 2.5, 4.8) * pointScale;
-    const hklText = "(" + formatMillerIndices(spot.point.hkl) + ")";
+    const r = spotRadius(spot, 2.5, 4.8) * pointScale;
+    const hklText =
+      "(" + formatMillerIndices(spot.point.hkl) + ")" + (spot.doubleDiffraction ? " · Double diffraction" : "");
     if (typeof onSelect === "function") {
       const hit = element(svg, "g", {
         class: "detector-hit",
@@ -158,6 +168,7 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
       });
       element(hit, "title", {}, hklText);
       circle(hit, p, Math.max(9, r + 4), "hit-target");
+      if (spot.doubleDiffraction) styleDoubleDiffRing(circle(hit, p, r + 2.2, "double-diffraction-ring"));
       circle(hit, p, r, style);
       hit.onpointerdown = (e) => e.stopPropagation();
       hit.onclick = (e) => {
@@ -172,19 +183,20 @@ export function drawEwald(root, model, rock, azimuth, spots, tracked, view, poin
         }
       };
     } else {
+      if (spot.doubleDiffraction) styleDoubleDiffRing(circle(svg, p, r + 2.2, "double-diffraction-ring"));
       const node = circle(svg, p, r, style);
       element(node, "title", {}, hklText);
     }
   };
+  const trackedSpot = tracked ? spots.find((s) => s.point === tracked) ?? null : null;
   for (const spot of spots)
-    if (spot.point !== tracked) drawCrossing(spot, locate(spot.point), "crossing");
-  if (tracked?.intensity > 0 && !(model.excitationTol > 0)) {
-    const onSphere = model.onSphere(tracked, rock);
+    if (spot !== trackedSpot) drawCrossing(spot, locate(spot.point), "crossing");
+  if (trackedSpot || (tracked?.intensity > 0 && !(model.excitationTol > 0))) {
+    const onSphere = Boolean(trackedSpot) || model.onSphere(tracked, rock);
     const p = locate(tracked);
     arrow(svg, origin, p, "reciprocal");
     if (onSphere) arrow(svg, center, p, "outgoing");
-    const trackedSpot = spots.find((s) => s.point === tracked);
-    if (trackedSpot && onSphere) drawCrossing(trackedSpot, p, "crossing");
+    if (trackedSpot) drawCrossing(trackedSpot, p, "active-spot");
     else {
       const node = circle(svg, p, spotRadius(tracked, 2.5, 4.8) * pointScale, onSphere ? "crossing" : "tracked-node");
       element(node, "title", {}, "(" + formatMillerIndices(tracked.hkl) + ")");
@@ -366,7 +378,7 @@ function styleRefLabel(el) {
   el.style.pointerEvents = "none";
 }
 
-function drawIntensityLegend(svg, width, height) {
+function drawIntensityLegend(svg, width, height, legendTitle = "|F|²") {
   if (width < 150 || height < 120) return;
   const group = element(svg, "g", { class: "detector-legend", "aria-hidden": "true" });
   group.style.pointerEvents = "none";
@@ -376,10 +388,10 @@ function drawIntensityLegend(svg, width, height) {
     by = height - boxH - 5;
   const bg = element(group, "rect", { x: bx, y: by, width: boxW, height: boxH, rx: 4 });
   bg.style.fill = "var(--field)";
-  bg.style.fillOpacity = "0.82";
+  bg.style.fillOpacity = "0.86";
   bg.style.stroke = "var(--line)";
   bg.style.strokeWidth = "0.8";
-  const title = label(group, bx + 5, by + 13.5, "|F|²");
+  const title = label(group, bx + 5, by + 13.5, legendTitle);
   title.style.fontSize = "9.5px";
   title.style.fontWeight = "600";
   title.style.fill = "var(--muted)";
@@ -670,8 +682,10 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
         });
         head.style.fill = "var(--accent)";
         head.style.opacity = "0.9";
-        const lx = cx + ux * labelDist,
-          ly = cy + uy * labelDist + 3;
+        const nearTopAxis = Math.abs(ux) < 0.2 && uy < -0.8;
+        const nearLeftAxis = ux < -0.85 && Math.abs(uy) < 0.2;
+        const lx = nearTopAxis ? cx - 5 : cx + ux * labelDist,
+          ly = nearLeftAxis ? cy - 5 : cy + uy * labelDist + 3;
         const lbl = label(
           basisGroup,
           Math.max(24, Math.min(width - 24, lx)),
@@ -679,7 +693,7 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
           "(" + formatMillerIndices(item.spot.point.hkl) + ")",
           "detector-basis-label",
         );
-        lbl.setAttribute("text-anchor", ux > 0.35 ? "start" : ux < -0.35 ? "end" : "middle");
+        lbl.setAttribute("text-anchor", nearTopAxis ? "end" : ux > 0.35 ? "start" : ux < -0.35 ? "end" : "middle");
         lbl.style.fontSize = "9.5px";
         lbl.style.fontWeight = "600";
         lbl.style.fill = "var(--accent)";
@@ -693,20 +707,31 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
   const dense = isSaed || spots.length > 20;
   for (const spot of [...spots.filter((s) => s !== chosen), ...(chosen ? [chosen] : [])]) {
     const p = spotPosition(spot);
+    const dblLabel = spot.doubleDiffraction ? " · Double diffraction" : "";
     const hit = element(svg, "g", {
-      class: "detector-hit",
+      class: "detector-hit" + (spot.doubleDiffraction ? " is-double-diffraction" : ""),
       role: "button",
       tabindex: "0",
-      "aria-label": "Select (" + spot.point.hkl.join(" ") + ")",
+      "aria-label": "Select (" + spot.point.hkl.join(" ") + ")" + dblLabel,
       "aria-pressed": String(spot === chosen),
     });
+    element(hit, "title", {}, "(" + formatMillerIndices(spot.point.hkl) + ")" + dblLabel);
     circle(hit, p, dense ? 5.5 : 9, "hit-target");
     const weight = spot.excitationWeight;
-    const baseR = spotRadius(spot.point, dense ? 1.0 : 2.2, dense ? 3.1 : 6);
-    const r = weight != null && spot !== chosen ? baseR * (0.48 + 0.52 * weight) : baseR;
+    const isPhysicalSaed = spot.saedIntensity != null;
+    const baseR = spotRadius(spot, dense ? 1.1 : 2.2, dense ? 3.4 : 6);
+    const r = !isPhysicalSaed && weight != null && spot !== chosen ? baseR * (0.48 + 0.52 * weight) : baseR;
+    if (spot.doubleDiffraction) {
+      const ringEl = circle(hit, p, r + 2.3, "double-diffraction-ring");
+      ringEl.style.fill = "none";
+      ringEl.style.stroke = "var(--accent)";
+      ringEl.style.strokeWidth = "1.1";
+      ringEl.style.strokeDasharray = "2 1.8";
+      ringEl.style.pointerEvents = "none";
+    }
     const dot = circle(hit, p, r, spot === chosen ? "active-spot" : "crossing");
     if (weight != null && spot !== chosen) {
-      dot.style.opacity = (0.32 + 0.68 * weight).toFixed(2);
+      dot.style.opacity = (isPhysicalSaed ? 0.42 + 0.58 * (spot.logArea ?? 1) : 0.32 + 0.68 * weight).toFixed(2);
     }
     if (spot === chosen) {
       const rightSide = p[0] > cx;
@@ -746,7 +771,7 @@ export function drawDetector(svg, detector, spots, chosen, ring, onChoose, optio
     zLbl.style.fontWeight = "600";
     zLbl.style.fill = "var(--text)";
   }
-  if (showLegend) drawIntensityLegend(svg, width, height);
+  if (showLegend) drawIntensityLegend(svg, width, height, isSaed ? "I" : "|F|²");
   if (showHover && hoverInfo) {
     const readout = element(svg, "g", { class: "detector-hover-readout", "aria-hidden": "true" });
     readout.style.display = "none";

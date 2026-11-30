@@ -14,6 +14,7 @@ const POWDER_DEFAULTS = {
   twoThetaMin: 5,
   twoThetaMax: 90,
   fwhm: 0.15,
+  thickness: 0,
   profileModel: "gaussian",
   tch: { u: 0.01, v: -0.005, w: 0.015, x: 0.02, y: 0.02 },
 };
@@ -22,6 +23,7 @@ const POWDER_LIMITS = {
   twoThetaMin: [0.01, 170],
   twoThetaMax: [0.05, 170],
   fwhm: [0, 2],
+  thickness: [0, 500],
 };
 const ns = "http://www.w3.org/2000/svg";
 const pairText = (row) => Object.entries(row.pairs).map(([pair, n]) => `${pair} ×${n}`).join(", ");
@@ -943,8 +945,11 @@ export function createPowderPanel({
     twoThetaMin: $("powder-twoThetaMin"),
     twoThetaMax: $("powder-twoThetaMax"),
     fwhm: $("powder-fwhm"),
+    thickness: $("powder-thickness"),
   };
   const fwhmWrap = $("powder-fwhm-wrap");
+  const thicknessWrap = $("powder-thickness-wrap");
+  const modelNote = $("powder-model-note");
   const profileModelSelect = $("powder-profile-model");
   const tchFields = $("powder-tch-fields");
   const tchControls = {
@@ -954,10 +959,30 @@ export function createPowderPanel({
     x: $("powder-tch-x"),
     y: $("powder-tch-y"),
   };
+  const currentProbe = () => radiation?.probe ?? "xray";
+  function syncModelNote() {
+    const probe = currentProbe();
+    if (thicknessWrap) thicknessWrap.hidden = probe !== "electron";
+    if (!modelNote) return;
+    if (probe === "electron") {
+      const t = Number(controls.thickness?.value ?? 0);
+      modelNote.textContent =
+        Number.isFinite(t) && t > 0
+          ? `Relativistic Lobato–Van Dyck (2014) electron factors (Å) · Blackman two-beam dynamical correction (t = ${t} nm).`
+          : "Relativistic Lobato–Van Dyck (2014) electron factors (Å) · kinematical powder model (set Thickness > 0 nm for Blackman two-beam correction).";
+    } else if (probe === "neutron") {
+      modelNote.textContent =
+        "Bound coherent nuclear scattering lengths b_c (fm, H vs D distinct) · constant-wavelength Lorentz correction.";
+    } else {
+      modelNote.textContent =
+        "Neutral-atom Waasmaier–Kirfel X-ray form factors (s ≤ 6 Å⁻¹) · unpolarized Lorentz–polarization correction.";
+    }
+  }
   function syncProfileUI() {
     const isTch = profileModelSelect?.value === "tch";
     if (fwhmWrap) fwhmWrap.hidden = isTch;
     if (tchFields) tchFields.hidden = !isTch;
+    syncModelNote();
   }
   function currentProfileSpec() {
     if (profileModelSelect?.value === "tch") {
@@ -1005,7 +1030,6 @@ export function createPowderPanel({
   };
 
   const currentWavelength = () => radiation?.wavelength ?? POWDER_DEFAULTS.wavelength;
-  const currentProbe = () => radiation?.probe ?? "xray";
   let lastProbe = currentProbe();
   let lastWavelength = currentWavelength();
   function readTwoThetaBounds(mode = currentXMode) {
@@ -1057,12 +1081,14 @@ export function createPowderPanel({
   const settings = () => {
     const [twoThetaMin, twoThetaMax] = readTwoThetaBounds(currentXMode);
     const spec = currentProfileSpec();
+    const rawThickness = Number(controls.thickness?.value ?? POWDER_DEFAULTS.thickness);
     return {
       wavelength: currentWavelength(),
       probe: currentProbe(),
       twoThetaMin,
       twoThetaMax,
       fwhm: Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm),
+      thickness: Number.isFinite(rawThickness) && rawThickness >= 0 ? rawThickness : 0,
       profileModel: profileModelSelect?.value === "tch" ? "tch" : "gaussian",
       tch: typeof spec === "object" ? { u: spec.u, v: spec.v, w: spec.w, x: spec.x, y: spec.y } : { ...POWDER_DEFAULTS.tch },
     };
@@ -1256,6 +1282,7 @@ export function createPowderPanel({
       }
       zoomRange = null;
       lastProbe = nextProbe;
+      syncModelNote();
     }
     lastWavelength = nextLambda;
     if (active) queue();
@@ -1280,6 +1307,7 @@ export function createPowderPanel({
       onChange();
       return;
     }
+    if (target === controls.thickness) syncModelNote();
     queue();
   });
   profileModelSelect?.addEventListener("change", () => {
@@ -1838,10 +1866,10 @@ export function createPowderPanel({
         ? { ...POWDER_DEFAULTS, twoThetaMin: 0.08, twoThetaMax: 1.32, fwhm: 0.005 }
         : POWDER_DEFAULTS;
       const state = raw && typeof raw === "object" ? raw : defaults;
-      for (const key of ["twoThetaMin", "twoThetaMax", "fwhm"]) {
+      for (const key of ["twoThetaMin", "twoThetaMax", "fwhm", "thickness"]) {
         if (controls[key]) controls[key].value = String(defaults[key]);
       }
-      for (const key of ["twoThetaMin", "twoThetaMax", "fwhm"]) {
+      for (const key of ["twoThetaMin", "twoThetaMax", "fwhm", "thickness"]) {
         const [min, max] = POWDER_LIMITS[key];
         if (controls[key] && Number.isFinite(state[key]) && state[key] >= min && state[key] <= max)
           controls[key].value = String(state[key]);

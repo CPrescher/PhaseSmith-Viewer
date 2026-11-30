@@ -40,7 +40,7 @@ Choose **Powder** from the tools, then set:
 | From / To 2θ | 5–90° | Scattering-angle range |
 | Peak FWHM | 0.15° 2θ | Gaussian width for the illustrated profile |
 
-Use **FWHM = 0** for sticks. A nonzero width must be at least **0.0005°** and at most **2°**. Wavelengths can range from **0.005 to 10 Å**, and 2θ limits from **0.01 to 170°**, subject to the form-factor range below. Drag across the plot to zoom horizontally (the vertical axis automatically rescales to the peaks in view, including when panning left or right with right-drag). Switching between **X-ray**, **Neutron**, and **Electron** in **2θ** mode automatically converts `2θ min` / `2θ max` at constant $d$-spacing so the same reflections remain in range.
+Use **FWHM = 0** for sticks. A nonzero width must be at least **0.0005°** and at most **2°**. Wavelengths can range from **0.005 to 10 Å**, and 2θ limits from **0.01 to 170°**, subject to the form-factor range below. Drag across the plot to zoom horizontally (the vertical axis automatically rescales to the peaks in view, including when panning left or right with right-drag). Switching between **X-ray**, **Neutron**, and **Electron** in **2θ** mode automatically converts `2θ min` / `2θ max` at constant *d*-spacing so the same reflections remain in range.
 
 <ViewerFigure name="powder" alt="Calculated rock-salt powder pattern with wavelength, angular range, and peak-width controls." />
 
@@ -66,23 +66,26 @@ Under **Powder settings**, choose **Profile**:
 
 ### Neutron diffraction
 
-Select **Neutron** in the Diffraction radiation bar to switch from X-ray form factors to PhaseSmith’s constant bound coherent neutron scattering lengths $b_c$ (in `fm`), including distinct values for hydrogen (`H`, −3.74 fm) and deuterium (`D` / `H-2`, +6.67 fm), with constant-wavelength neutron Lorentz corrections and live energy readout in `meV`. Reflection Explorer displays structure-factor amplitudes in `fm` and `|F|²` in `fm²`.
+Select **Neutron** in the Diffraction radiation bar to switch from X-ray form factors to PhaseSmith’s constant bound coherent neutron scattering lengths *b*<sub>c</sub> (in `fm`), including distinct values for hydrogen (`H`, −3.74 fm) and deuterium (`D` / `H-2`, +6.67 fm), with constant-wavelength neutron Lorentz corrections and live energy readout in `meV`. Reflection Explorer displays structure-factor amplitudes in `fm` and `|F|²` in `fm²`.
 
 ### Electron diffraction (SAED)
 
-Select **Electron** in the Diffraction radiation bar to use Mott–Bethe electron atomic form factors (in `Å`) and relativistic wavelengths (presets for `80`, `100`, `200`, and `300 kV`, with live accelerating-voltage readout in `kV`).
+Select **Electron** in the Diffraction radiation bar to use PhaseSmith’s neutral-atom **Lobato–Van Dyck (2014)** elastic electron scattering factors (in `Å`, scaled by the relativistic Lorentz factor *γ* = 1 + *eU* / *m*<sub>e</sub>*c*²) and CODATA 2022 relativistic wavelengths (presets for `80`, `100`, `200`, and `300 kV`, with live accelerating-voltage readout in `kV`).
+
+In **Powder**, Electron mode exposes a **Thickness** field (in `nm`, `0` = kinematical) applying the **Blackman two-beam** dynamical crystallite-thickness correction *C*(*A*<sub>g</sub>) so strong low-order reflections saturate realistically in nanocrystalline / polycrystalline films.
 
 In **Detector**, Electron mode switches to a thin-foil **Selected Area Electron Diffraction (SAED)** workspace:
 - **Camera length:** Defaults to `2500 mm` (remembered separately from X-ray/Neutron distance) so low-angle SAED spots fill the detector with sub-degree reference rings.
 - **Zone `[uvw]`:** Align the electron beam along any direct-lattice zone axis (quick presets `[100]`, `[010]`, `[001]`, `[110]`, `[111]` or any custom `[u v w]`). The live **Zone `[…]`** badge in the lower-right corner of the detector updates continuously with crystallographic overbars as you tilt.
-- **Relrod $s_{\max}$:** Sets the excitation-error tolerance $|s_g| \le s_{\max}$ (in `Å⁻¹`) corresponding to thin-foil reciprocal-lattice rods (`0.020 Å⁻¹` default; `0` for exact Bragg).
+- **Dynamical vs. Kinematical & Double diffraction (dashed blue rings):** Toggle between coupled **Dynamical** many-beam Bloch-wave simulation (default) and **Kinematical** thin-foil `sinc²(π t s_g)` intensities. Spots outlined with a **dashed blue circle** (`Double diff.` in the legend) are **kinematically forbidden reflections** (`|Fₑ|² = 0` due to screw axes or glide planes) that become visible via dynamical multiple scattering through pairs of allowed beams (`g₁ + g₂ = g`, such as `(0 0 2)` on diamond/silicon `[110]`). Switching to **Kinematical** removes all double-diffraction spots immediately, while truly symmetry-forbidden Gjønnes–Moodie reflections (such as `(0 2 0)` on diamond `[001]`) remain dark in both modes.
+- **Thickness *t* & Relrod *s*<sub>max</sub>:** Set physical specimen foil thickness *t* (`2–200 nm`, `30 nm` default) and the excitation-error cutoff |*s*<sub>g</sub>| ≤ *s*<sub>max</sub> (`0.020 Å⁻¹` default; `0` for exact Bragg). Selecting any spot reports its exit-wave intensity (% of incident and % of strongest diffracted beam), signed *s*<sub>g</sub>, two-beam extinction distance *ξ*<sub>g</sub>, and `|Fₑ|²`.
 - **Double-tilt `α` & `β`:** Drag directly inside the Detector canvas to pull the Laue circle with your cursor, or use the spring-return **Pad** (2D joystick) / **Sliders** below the plots, or type exact angles in the **Tilt α** / **Tilt β** fields.
 
 ### Model limitations
 
-The calculation includes isotropic or anisotropic displacement parameters supplied by the CIF. It omits anomalous scattering, dynamical multiple scattering, texture, absorption, and instrument-specific effects. Electron scattering uses neutral-atom Mott–Bethe form factors; SAED spot sizes apply a smooth relrod excitation-error display envelope rather than full dynamical Bloch-wave intensities. Powder broadening (Gaussian or TCH pseudo-Voigt) is a visual simulation rather than a Rietveld fit.
+The calculation includes isotropic or anisotropic displacement parameters supplied by the CIF. It omits X-ray anomalous scattering, inelastic absorption potentials, texture, and instrument-specific aberrations. Powder broadening (Gaussian or TCH pseudo-Voigt) is a visual simulation rather than a Rietveld fit.
 
-Form factors require **sin(θ)/λ ≤ 6 Å⁻¹**. If that limit is exceeded, decrease the maximum 2θ or increase the wavelength. If the browser work limit is reached, narrowing the angular range can help.
+X-ray Waasmaier–Kirfel form factors require **sin(θ)/λ ≤ 6 Å⁻¹** (Neutron and Lobato–Van Dyck Electron scattering factors have no 6 Å⁻¹ upper cutoff). If that X-ray limit is exceeded, decrease the maximum 2θ or increase the wavelength. If the browser work limit is reached, narrowing the angular range can help.
 
 See [Scientific conventions](./science.md#diffraction) for the structure-factor calculation.
 
