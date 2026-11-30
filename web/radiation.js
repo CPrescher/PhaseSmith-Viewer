@@ -56,7 +56,7 @@ export const neutronMeV = (lambda) => 81.80421 / (lambda * lambda);
 export const electronKV = (lambda) => {
   const pc = 12.398419843320026 / lambda;
   const mc2 = 510.99895069;
-  return Math.hypot(pc, mc2) - mc2;
+  return (pc * pc) / (Math.hypot(pc, mc2) + mc2);
 };
 
 /** Format probe-appropriate energy/voltage readout for a wavelength in Å. */

@@ -231,7 +231,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 [[package]]
 name = "phasesmith-core"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "phasesmith-execution",
 ]
@@ -239,7 +239,7 @@ dependencies = [
 [[package]]
 name = "phasesmith-crystallography"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "phasesmith-execution",
 ]
@@ -247,7 +247,7 @@ dependencies = [
 [[package]]
 name = "phasesmith-engine"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "phasesmith-core",
  "phasesmith-crystallography",
@@ -257,7 +257,7 @@ dependencies = [
 [[package]]
 name = "phasesmith-execution"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "rayon",
 ]
@@ -265,7 +265,7 @@ dependencies = [
 [[package]]
 name = "phasesmith-io"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "moyo",
  "phasesmith-core",
@@ -276,7 +276,7 @@ dependencies = [
 [[package]]
 name = "phasesmith-model"
 version = "0.9.0"
-source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=2f7af39c4de2e96ec3e3159be305a51f744012d4#2f7af39c4de2e96ec3e3159be305a51f744012d4"
+source = "git+https://github.com/CPrescher/PhaseSmith.git?rev=9cb95c2140b9f3b80ec638218982ae1afdda1b10#9cb95c2140b9f3b80ec638218982ae1afdda1b10"
 dependencies = [
  "phasesmith-core",
  "phasesmith-engine",

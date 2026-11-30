@@ -1,5 +1,8 @@
 // Share the module compiled by the CIF importer. Each execution context uses
 // its own instance and buffers, including cancellable powder-plot workers.
+import { matMul } from "./crystal-math.js";
+import { cartesianFrame } from "./detector-orientation.js";
+
 export let diffractionModule;
 let wasm;
 export function setDiffractionModule(module) {
@@ -31,6 +34,15 @@ function cellParametersFromBasis(basis) {
   return [...lengths, angle(1, 2), angle(2, 0), angle(0, 1)];
 }
 
+const wrapUnit = (x) => {
+  const w = ((Number(x) % 1) + 1) % 1;
+  return w < 1e-7 || 1 - w < 1e-7 ? 0 : w;
+};
+const periodicClose = (a, b, tol = 1e-6) => {
+  const d = Math.abs(a - b);
+  return Math.min(d, 1 - d) < tol;
+};
+
 export function centeringTranslationsFromSymmetry(symmetryOperations) {
   if (!Array.isArray(symmetryOperations)) return [];
   const translations = [];
@@ -42,12 +54,56 @@ export function centeringTranslationsFromSymmetry(symmetryOperations) {
       rot.length === 3 &&
       rot.every((row, r) => Array.isArray(row) && row.length === 3 && row.every((v, c) => v === (r === c ? 1 : 0)));
     if (!isIdentity) continue;
-    const wrapped = tr.map((v) => ((Number(v) % 1) + 1) % 1);
-    if (!wrapped.every(Number.isFinite)) continue;
-    if (wrapped.every((v) => v < 1e-7 || 1 - v < 1e-7)) continue;
-    if (!translations.some((prev) => prev.every((v, i) => Math.abs(v - wrapped[i]) < 1e-7))) {
+    if (!tr.every((v) => Number.isFinite(Number(v)))) continue;
+    const wrapped = tr.map(wrapUnit);
+    if (wrapped.every((v) => v === 0)) continue;
+    if (!translations.some((prev) => prev.every((v, i) => periodicClose(v, wrapped[i])))) {
       translations.push(wrapped);
     }
+  }
+  return translations;
+}
+
+function inferCenteringTranslationsFromAtoms(atoms) {
+  if (!Array.isArray(atoms) || atoms.length < 2 || atoms.length > 512) return [];
+  const byKey = new Map();
+  for (const atom of atoms) {
+    const occ = Number(atom.occupancy ?? 1).toFixed(4);
+    const uIso = Number(atom.uIso ?? 0).toFixed(4);
+    const key = `${atom.element}|${occ}|${uIso}`;
+    let group = byKey.get(key);
+    if (!group) {
+      group = [];
+      byKey.set(key, group);
+    }
+    group.push(atom);
+  }
+  let smallest = null;
+  for (const group of byKey.values()) {
+    if (!smallest || group.length < smallest.length) smallest = group;
+  }
+  if (!smallest || smallest.length < 2) return [];
+  const ref = smallest[0].frac.map(wrapUnit);
+  const translations = [];
+  for (let j = 1; j < smallest.length; j++) {
+    const shift = smallest[j].frac.map((v, i) => wrapUnit(wrapUnit(v) - ref[i]));
+    if (shift.every((v) => v === 0)) continue;
+    if (translations.some((prev) => prev.every((v, i) => periodicClose(v, shift[i], 1e-4)))) continue;
+    const invariant = [...byKey.values()].every((group) =>
+      group.every((a) => {
+        const target = a.frac.map((v, i) => wrapUnit(wrapUnit(v) + shift[i]));
+        return group.some(
+          (b) =>
+            b.frac.every((bv, i) => periodicClose(wrapUnit(bv), target[i], 1e-4)) &&
+            (!a.uStar && !b.uStar
+              ? true
+              : Array.isArray(a.uStar) &&
+                Array.isArray(b.uStar) &&
+                a.uStar.every((u, k) => Math.abs(u - b.uStar[k]) <= 1e-5)),
+        );
+      }),
+    );
+    if (invariant) translations.push(shift);
   }
   return translations;
 }
@@ -74,6 +130,11 @@ export function structureFactors({ basis, atoms }, hkl, options = {}) {
 }
 
 export function electronSaed({ basis, atoms, symmetryOperations }, params) {
+  const fromSym = centeringTranslationsFromSymmetry(symmetryOperations);
+  const centering_translations = fromSym.length ? fromSym : inferCenteringTranslationsFromAtoms(atoms);
+  const orientation = params.orientation
+    ? matMul(params.orientation, cartesianFrame(basis))
+    : params.orientation;
   return calculate({
     cell: cellParametersFromBasis(basis),
     atoms: atoms.map(({ frac, element, occupancy = 1, uStar, uIso }) => ({
@@ -83,7 +144,8 @@ export function electronSaed({ basis, atoms, symmetryOperations }, params) {
       uStar,
       uIso,
     })),
-    centering_translations: centeringTranslationsFromSymmetry(symmetryOperations),
+    centering_translations,
     ...params,
+    orientation,
   });
 }

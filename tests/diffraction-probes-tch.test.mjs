@@ -227,3 +227,63 @@ test("TCH pseudo-Voigt parameters and broadened profile obey Gaussian, Lorentzia
   const maxY = curve.reduce((m, [, y]) => Math.max(m, y), 0);
   close(maxY, 100, 1.5);
 });
+
+test("SAED P1 centering inference, pendellösung thickness oscillation, extinction distance, and double-tilt s_g", () => {
+  const fccShifts = [
+    [0, 0, 0],
+    [0, 0.5, 0.5],
+    [0.5, 0, 0.5],
+    [0.5, 0.5, 0],
+  ];
+  const siP1 = {
+    basis: [
+      [5.4309, 0, 0],
+      [0, 5.4309, 0],
+      [0, 0, 5.4309],
+    ],
+    atoms: fccShifts.flatMap((t) => [
+      { element: "Si", frac: t, occupancy: 1, uIso: 0 },
+      { element: "Si", frac: t.map((v) => v + 0.25), occupancy: 1, uIso: 0 },
+    ]),
+  };
+  const siSym = {
+    ...siP1,
+    symmetryOperations: fccShifts.map((translation) => ({
+      rotation: [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ],
+      translation,
+    })),
+  };
+  const mount110 = zoneAxisMounting(siP1.basis, [1, 1, 0]);
+  const det = { radius: 100, caption: "200 mm diameter", hit: (r) => r <= 100 };
+  const mP1 = detectorModel(siP1, 0.02507934, 2500, null, 0, mount110, [0, 0, 1], det, "electron", 0.03, {
+    dynamical: true,
+    thicknessNm: 45,
+  });
+  const mSym = detectorModel(siSym, 0.02507934, 2500, null, 0, mount110, [0, 0, 1], det, "electron", 0.03, {
+    dynamical: true,
+    thicknessNm: 45,
+  });
+  const spotsP1 = mP1.spots(0, 0);
+  const spotsSym = mSym.spots(0, 0);
+  assert.equal(spotsP1.length, spotsSym.length, "P1 conventional cell infers F-centering translations identically");
+  close(mP1.lastSaedMeta.directIntensity, mSym.lastSaedMeta.directIntensity, 1e-9);
+
+  // Two-beam extinction distance xi_g for Si (220) at 200 kV (~86–97 nm) & pendellösung variation with thickness
+  const s220At45 = spotsSym.find((s) => s.point.hkl.join(",") === "-2,2,0");
+  assert.ok(s220At45 && s220At45.xiNm > 70 && s220At45.xiNm < 115);
+  mSym.setEdOptions({ thicknessNm: 15 });
+  const s220At15 = mSym.spots(0, 0).find((s) => s.point.hkl.join(",") === "-2,2,0");
+  assert.ok(Math.abs(s220At15.saedIntensity - s220At45.saedIntensity) > 1e-4);
+
+  // Nonzero double-tilt shifts signed excitation error s_g anti-symmetrically for ±g
+  mSym.setTilt(0.5);
+  const tilted = mSym.spots(0.8, 0);
+  const pos220 = tilted.find((s) => s.point.hkl.join(",") === "-2,2,0");
+  const neg220 = tilted.find((s) => s.point.hkl.join(",") === "2,-2,0");
+  assert.ok(pos220 && neg220);
+  assert.ok(Math.abs(pos220.signedExcitationError - neg220.signedExcitationError) > 5e-3);
+});

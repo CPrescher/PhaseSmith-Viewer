@@ -162,6 +162,20 @@ async def main():
         await expect(guide.locator('h1')).to_contain_text('PhaseSmith Viewer user guide')
         await guide.locator('main a[href="#impressum"]').first.click()
         await expect(guide.locator('address')).to_contain_text('Hermann-Herder-Straße 5')
+        await guide.close()
+
+        # Context-aware Diffraction ? button (#xrd-help) must resolve to an existing guide page & anchor.
+        await page.set_viewport_size({'width': 1280, 'height': 800})
+        await page.click('#mode-diffraction')
+        for probe in ('xray', 'neutron', 'electron'):
+            await page.select_option('#radiation-probe', probe)
+            for tab in ('#xrd-tab-powder', '#xrd-tab-reflection', '#xrd-tab-detector'):
+                await page.click(tab)
+                href = await page.locator('#xrd-help').get_attribute('href')
+                target = urljoin(URL + '/', href)
+                target_path, _, target_anchor = target.partition('#')
+                assert target_path in parsed, f'Missing #xrd-help target page: {target}'
+                assert unquote(target_anchor) in parsed[target_path].ids, f'Missing #xrd-help anchor: {target}'
         assert not errors, errors
         print(f'Documentation: {len(parsed)} pages, anchors, images, search, mobile navigation, screenshot themes, print and viewer Help passed')
         await browser.close()

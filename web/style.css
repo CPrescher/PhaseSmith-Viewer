@@ -1580,7 +1580,7 @@ button.element[aria-pressed="false"] .dot {
 #direction-form > .numeric-keys {
   display: none;
 }
-.reflection-toolbar > .numeric-keys, #detector-form > .numeric-keys {
+.reflection-toolbar > .numeric-keys, #detector-form > .numeric-keys, #detector-zone-form > .numeric-keys {
   grid-column: 1 / -1;
   flex-basis: 100%;
 }
@@ -3947,7 +3947,7 @@ body:has(#app) #detector-window.showing-crystal[data-linked-resized] {
 }
 
 /* Keep edits local to the active window while a docked keyboard is visible. */
-:is(dialog[id], .tool-window, .turn-panel, #direction-form).keyboard-fit {
+:is(dialog[id], .tool-window, .xrd-workspace, .turn-panel, #direction-form).keyboard-fit {
   min-height: 0 !important;
   max-height: var(--keyboard-height) !important;
   translate: 0 var(--keyboard-shift, 0px);
@@ -6504,7 +6504,7 @@ svg .double-diffraction-ring {
 }
 @media (max-height: 500px) and (min-width: 600px) {
   .xrd-head {
-    padding-right: calc(var(--touch) + 12px);
+    padding-right: calc(var(--touch) * 2 + 14px);
     scrollbar-width: none;
   }
   .xrd-head::-webkit-scrollbar {

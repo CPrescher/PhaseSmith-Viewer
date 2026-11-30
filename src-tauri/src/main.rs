@@ -117,13 +117,19 @@ fn save_bytes(window: &WebviewWindow, name: &str, data: &[u8]) -> Result<Option<
 }
 
 #[tauri::command]
-async fn show_help(app: AppHandle) -> Result<(), String> {
-    if let Some(help) = app.get_webview_window("help") {
-        return help.set_focus().map_err(|e| e.to_string());
-    }
+async fn show_help(app: AppHandle, page: Option<String>) -> Result<(), String> {
+    let rel = page
+        .filter(|p| p.starts_with("docs/") && !p.contains(".."))
+        .unwrap_or_else(|| "docs/index.html".to_owned());
     let main = app.get_webview_window("main").ok_or("Viewer is closed")?;
     let base = main.url().map_err(|e| e.to_string())?;
-    WebviewWindowBuilder::new(&app, "help", WebviewUrl::App("docs/index.html".into()))
+    if let Some(help) = app.get_webview_window("help") {
+        if let Ok(target) = base.join(&rel) {
+            let _ = help.navigate(target);
+        }
+        return help.set_focus().map_err(|e| e.to_string());
+    }
+    WebviewWindowBuilder::new(&app, "help", WebviewUrl::App(rel.into()))
         .title("PhaseSmith Viewer Help")
         .inner_size(980., 760.)
         .on_new_window(move |url, _| {

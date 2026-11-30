@@ -838,10 +838,19 @@ export function createReflectionExplorer({
     $("reflection-group").parentElement.hidden = rays;
     $("reflection-atom").parentElement.hidden = !rays;
     const u = currentUnit();
-    const headers = rays ? ["Atom", "m", "Phase", `occ × f (${u})`, "Ref"] : ["Site", "Positions", "Phase", `Amplitude (${u})`];
+    const headers = rays
+      ? ["Atom", "m", "Phase", ["occ × f ", `(${u})`], "Ref"]
+      : ["Site", "Positions", "Phase", ["Amplitude ", `(${u})`]];
     $("reflection-columns").replaceChildren(...headers.map(title => {
       const th = document.createElement("th");
-      th.textContent = title;
+      if (Array.isArray(title)) {
+        const unitSpan = document.createElement("span");
+        unitSpan.style.textTransform = "none";
+        unitSpan.textContent = title[1];
+        th.append(title[0], unitSpan);
+      } else {
+        th.textContent = title;
+      }
       return th;
     }));
     const rows = document.createDocumentFragment();
@@ -932,7 +941,10 @@ export function createReflectionExplorer({
             : "One symmetry-expanded cell · neutral-atom Waasmaier–Kirfel X-ray factors (e) · occupancy & CIF displacement parameters included · anomalous scattering omitted. Boundary copies share a single contribution.";
       }
       $("reflection-summary").textContent = symmetryAbsent
-        ? "Systematic absence: a space-group operation preserves this reciprocal vector and shifts its phase. The contributions cancel."
+        ? "Systematic absence: a space-group operation preserves this reciprocal vector and shifts its phase. The kinematical contributions cancel." +
+          (result.probe === "electron"
+            ? " (In Electron Detector Dynamical mode, multiple-beam double diffraction can still excite this spot unless forbidden by Gjønnes–Moodie symmetry.)"
+            : "")
         : result.f2 <= result.scale ** 2 * 1e-12
         ? "The atomic contributions cancel for this structure within numerical precision. The supplied space-group operations allow this reflection."
         : `Full-cell |F|² = ${format(result.f2)} ${u}². Powder multiplicity and experimental intensity corrections are applied separately in Powder.`;

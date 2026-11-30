@@ -45,10 +45,30 @@ export async function connectDesktop({ open, flush, report }) {
       await invoke("finish_quit", { confirmed: false });
     }
   });
+  const openHelp = (href) => {
+    let page = "docs/index.html";
+    if (href) {
+      try {
+        const url = new URL(href, location.href);
+        const rel = url.pathname.replace(/^.*?(?=docs\/)/, "") + url.hash;
+        if (rel.startsWith("docs/") && !rel.includes("..")) page = rel;
+      } catch {
+        /* fall back to docs/index.html */
+      }
+    }
+    invoke("show_help", { page }).catch(error => report(String(error)));
+  };
   document.getElementById("documentation-open").onclick = event => {
     event.preventDefault();
-    invoke("show_help").catch(error => report(String(error)));
+    openHelp();
   };
+  const xrdHelp = document.getElementById("xrd-help");
+  if (xrdHelp) {
+    xrdHelp.onclick = event => {
+      event.preventDefault();
+      openHelp(xrdHelp.getAttribute("href"));
+    };
+  }
   await receive();
   await invoke("viewer_ready");
 }

@@ -1036,7 +1036,7 @@
                 <button type="button" id="active-hkl-plane" class="text-button" title="Plot this Miller plane family in the crystal">+ Plane</button>
               </div>
               <div class="xrd-head-actions">
-                <a id="xrd-help" class="window-button xrd-help" href="./docs/guide/plots.html#powder-diffraction-x-ray" target="_blank" rel="noopener" aria-label="Diffraction documentation (opens in a new tab)" title="Open documentation for this view">
+                <a id="xrd-help" class="window-button xrd-help" href="./docs/plots.html#powder-diffraction-x-ray" target="_blank" rel="noopener" aria-label="Diffraction documentation (opens in a new tab)" title="Open documentation for this view">
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1.1.6-1.8 1.2-1.8 2.8M12 17h.01"/></svg>
                 </a>
                 <button type="button" id="xrd-close" class="window-button xrd-close" aria-label="Close Diffraction workspace" title="Close (Esc)">
@@ -1141,12 +1141,12 @@
                           </div>
                           <label class="detector-relrod detector-thickness" title="Specimen foil thickness t (controls thin-foil relrod width and dynamical pendellösung oscillations)">
                             <span>Thickness <i>t</i></span>
-                            <input id="detector-thickness" type="range" min="2" max="200" step="1" value="30" />
+                            <input id="detector-thickness" type="range" min="2" max="200" step="1" value="30" aria-label="Specimen foil thickness t" />
                             <output id="detector-thickness-value" for="detector-thickness">30 nm</output>
                           </label>
                           <label class="detector-relrod" title="Excitation-error cutoff s_max (relrod half-width for thin-foil TEM reciprocal sections)">
                             <span>Relrod <i>s</i><sub>max</sub></span>
-                            <input id="detector-relrod" type="range" min="0" max="0.05" step="0.002" value="0.02" />
+                            <input id="detector-relrod" type="range" min="0.002" max="0.05" step="0.002" value="0.02" aria-label="Excitation-error cutoff s_max" />
                             <output id="detector-relrod-value" for="detector-relrod">0.020 Å⁻¹</output>
                           </label>
                         </div>

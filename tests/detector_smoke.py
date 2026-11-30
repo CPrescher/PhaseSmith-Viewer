@@ -6,6 +6,7 @@ import os
 import math
 import json
 import struct
+from pathlib import Path
 from smoke import HERE, URL, choose_tool, reveal_control
 from playwright.async_api import async_playwright
 
@@ -399,6 +400,57 @@ async def check(browser, width, height):
         await page.click("#detector-inspect-3d")
         assert await page.is_visible("#xrd-workspace")
         assert await page.input_value("#detector-spots") == spot_before
+
+        # Electron SAED: load Diamond (Fd-3m) and verify dynamical (0 0 2) double diffraction,
+        # Kinematical toggle, Find (hkl), and .psv Ewald camera zoom + Electron SAED roundtrip.
+        await page.locator("#file").set_input_files(
+            HERE.parent / "public/structures/diamond.cif"
+        )
+        await page.wait_for_function("window.viewerDiagnostics().block!=='1000053'")
+        await page.select_option("#radiation-probe", "electron")
+        assert await page.is_visible("#detector-ed-bar")
+        assert await page.is_visible("#detector-ed-legend")
+        await page.click('#detector-ed-bar [data-zone="1 1 0"]')
+        assert await page.locator("#detector-image .double-diffraction-ring").count() >= 2
+        await page.fill("#detector-hkl", "0 0 2")
+        await page.locator("#detector-hkl").press("Enter")
+        assert "Double diffraction" in await page.inner_text("#detector-detail")
+        # Switch to Kinematical: double-diffraction rings and legend hide, (0 0 2) disappears
+        await page.click("#detector-ed-kinematical")
+        assert not await page.is_visible("#detector-ed-legend")
+        assert await page.locator("#detector-image .double-diffraction-ring").count() == 0
+        await page.click("#detector-ed-dynamical")
+        assert await page.is_visible("#detector-ed-legend")
+        if width > 500:
+            # Zoom Ewald sphere, export .psv project, reopen on a fresh load, and verify Ewald zoom + SAED persist
+            await page.click("#ewald-in")
+            await page.click("#ewald-in")
+            scale_zoomed = await page.evaluate(
+                "document.querySelector('#detector-ewald circle.lattice-node')?.r.baseVal.value"
+            )
+            async with page.expect_download() as pending:
+                await reveal_control(page, "#project-save")
+                await page.locator("#project-save").click()
+            psv_download = await pending.value
+            psv_bytes = Path(await psv_download.path()).read_bytes()
+            await page.goto(URL)
+            await page.wait_for_function("window.viewerDiagnostics?.().block")
+            await page.locator("#file").set_input_files(
+                {
+                    "name": "diamond-saed.psv",
+                    "mimeType": "application/json",
+                    "buffer": psv_bytes,
+                }
+            )
+            await page.wait_for_function(
+                "document.getElementById('project-status').textContent === 'Opened diamond-saed.psv.'"
+            )
+            assert await page.is_visible("#detector-ed-bar")
+            assert await page.is_visible("#detector-ed-legend")
+            scale_restored = await page.evaluate(
+                "document.querySelector('#detector-ewald circle.lattice-node')?.r.baseVal.value"
+            )
+            assert abs(scale_restored - scale_zoomed) < 0.05
     assert not errors, errors
     await page.close()
 

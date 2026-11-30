@@ -238,7 +238,7 @@ export function createXrdWorkspace({
       anchor = "electron-diffraction-saed";
       label = "Electron diffraction guide";
     }
-    helpEl.href = `./docs/guide/plots.html#${anchor}`;
+    helpEl.href = `./docs/plots.html#${anchor}`;
     helpEl.title = `${label} (opens in a new tab)`;
     helpEl.setAttribute("aria-label", `${label} (opens in a new tab)`);
   }

@@ -82,7 +82,7 @@ jobs:
             python -m playwright install --with-deps webkit
           fi
       - name: Check production loading and examples (extended suite on request)
-        timeout-minutes: ${{ inputs.full_browser_matrix && 45 || 3 }}
+        timeout-minutes: ${{ inputs.full_browser_matrix && 45 || 6 }}
         shell: bash
         run: |
           set -eu
@@ -100,7 +100,7 @@ jobs:
           if [ "${{ inputs.full_browser_matrix }}" = true ]; then
             VIEWER_URL="http://127.0.0.1:4181${VITE_BASE_PATH%/}" python tests/run_browser_checks.py --timeout 1200
           else
-            VIEWER_URL="http://127.0.0.1:4181${VITE_BASE_PATH%/}" python tests/run_browser_checks.py --workers 1 --timeout 120 pages_smoke
+            VIEWER_URL="http://127.0.0.1:4181${VITE_BASE_PATH%/}" BROWSER_CHANNEL= python tests/run_browser_checks.py --workers 2 --timeout 180 pages_smoke science_layout_smoke detector_smoke
           fi
       - name: Configure GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

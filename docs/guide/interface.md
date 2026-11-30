@@ -49,11 +49,11 @@ Tap **Tools** to reveal the labeled menu shown below, then choose the tool. Its 
 | **Planes**, **Directions**, **Symmetry** | Planes, arrows and symmetry overlays | [Planes and directions](./lattice.md) |
 | **Extent** | Displayed fractional-coordinate range | [Plotting extent](./navigation.md#plotting-extent) |
 | **Distances** | Periodic interatomic distance distribution | [Pair distances](./plots.md#pair-distances) |
-| **XRD** | Combined diffraction workspace with **Powder**, **Reflection**, and **Detector** tabs | [Diffraction plots](./plots.md#powder-diffraction-x-ray) |
+| **Diffraction** | Combined diffraction workspace with **Powder**, **Reflection**, and **Detector** tabs (**X-ray**, **Neutron**, and **Electron**) | [Diffraction plots](./plots.md#powder-diffraction-x-ray) |
 | **Style** | Colors, sphere sizes and individual overrides | [Appearance](./navigation.md#appearance) |
 | **Export** | PNG images and turntable movies | [Saving and exporting](./saving.md) |
 
-When a short window does not have room for every tool icon at once, **Overlays** groups Planes, Directions and Symmetry, and **Analysis** groups Distances and XRD into a narrow bar to the left of the rail. Choose a tool, or press Escape to return to the group.
+When a short window does not have room for every tool icon at once, **Overlays** groups Planes, Directions and Symmetry, and **Analysis** groups Distances and Diffraction into a narrow bar to the left of the rail. Choose a tool, or press Escape to return to the group.
 
 ## When a control is out of sight
 

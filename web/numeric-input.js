@@ -151,11 +151,18 @@ export function numericKeys(input, caption, withSpace = false, {
     }));
   }
   function toggleSign() {
+    const scrollPositions = [];
+    for (let el = input.parentElement; el && el !== document.documentElement; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight) scrollPositions.push([el, el.scrollTop]);
+    }
     const start = input.selectionStart, end = input.selectionEnd;
     const negative = input.value.startsWith("-");
     const shift = negative ? -1 : input.value.startsWith("+") ? 0 : 1;
     input.value = negative ? input.value.slice(1) : "-" + input.value.replace(/^\+/, "");
     input.setSelectionRange(Math.max(0, start + shift), Math.max(0, end + shift));
+    for (const [el, top] of scrollPositions) {
+      if (el.scrollTop !== top) el.scrollTop = top;
+    }
     edited = true;
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
   }
@@ -192,7 +199,7 @@ export function numericKeys(input, caption, withSpace = false, {
     listeners = new AbortController();
     position();
     const options = { signal: listeners.signal };
-    const panel = input.closest("dialog, .tool-window, #direction-form, .turn-panel");
+    const panel = input.closest("dialog, .tool-window, .xrd-workspace, #direction-form, .turn-panel");
     if (panel) {
       const movement = new MutationObserver(position);
       movement.observe(panel, { attributes: true, attributeFilter: ["style", "class", "hidden", "open"] });

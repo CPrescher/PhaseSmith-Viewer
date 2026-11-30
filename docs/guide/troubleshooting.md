@@ -16,7 +16,7 @@ If you report an import problem, include a small reproducible CIF when you are p
 
 Check the central and neighbor elements, the pair's cutoff, and its **Bonds** or **Polyhedra** switch. Also check the global **Polyhedra** visibility toggle. At 0% opacity only outlines remain.
 
-A cutoff below part of a distorted first shell excludes those neighbors. Inspect the distances before increasing it. If **Asymmetric unit** is enabled under **Sites**, pair geometry is paused; switch it off for the expanded structure.
+A cutoff below part of a distorted first shell excludes those neighbors. Inspect the distances before increasing it. If **Asymmetric unit** is enabled under **Structure** (**Sites** tab), pair geometry is paused; switch it off for the expanded structure.
 
 ## Atoms seem to have disappeared
 
@@ -40,7 +40,7 @@ Check its indices, offset, and the plotting extent. The plane must intersect the
 
 An empty range can be valid: there may be no pairs or reflections within it. Widen it moderately. If the request exceeds the browser work limit, reduce the distance or angular range, select one pair type, or use a smaller structure. Oversized requests fail explicitly rather than returning a truncated distribution.
 
-For X-ray form factors, **sin(θ)/λ must be at most 6 Å⁻¹**. Reduce the upper 2θ limit or increase the wavelength. Use a peak width of zero for sticks, or at least 0.01° for a Gaussian profile.
+For X-ray form factors, **sin(θ)/λ must be at most 6 Å⁻¹** (Neutron and Electron form factors have no 6 Å⁻¹ upper cutoff). Reduce the upper 2θ limit or increase the wavelength. Use a peak width of zero for sticks, or at least 0.0005° for a broadened profile.
 
 ## An old structure returns when I reopen the viewer
 

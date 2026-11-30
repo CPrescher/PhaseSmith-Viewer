@@ -410,9 +410,11 @@ export function detectorModel(
       projected.excitationError = Math.abs(beam.sg);
       projectedList.push(projected);
     }
-    const maxI = projectedList.reduce((m, s) => Math.max(m, s.saedIntensity), 0);
+    const useKinFallback = edThicknessNm === 0;
+    const weightOf = (s) => (useKinFallback ? s.kinematicF2 : s.saedIntensity);
+    const maxI = projectedList.reduce((m, s) => Math.max(m, weightOf(s)), 0);
     for (const s of projectedList) {
-      const rel = maxI > 0 ? s.saedIntensity / maxI : 0;
+      const rel = maxI > 0 ? weightOf(s) / maxI : 0;
       s.relativeIntensity = rel;
       s.logArea = Math.log1p(999 * rel) / Math.log(1000);
       s.excitationWeight = Math.max(0.15, Math.min(1, 0.25 + 0.75 * s.logArea));

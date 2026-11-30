@@ -18,7 +18,7 @@ export function installKeyboardViewport() {
   function update() {
     frame = 0;
     const field = document.activeElement;
-    const panel = field?.matches(editable) && field.closest("dialog, .tool-window, #direction-form, .turn-panel");
+    const panel = field?.matches(editable) && field.closest("dialog, .tool-window, .xrd-workspace, #direction-form, .turn-panel");
     if (adjusted !== panel) restore();
     if (!panel) return;
 

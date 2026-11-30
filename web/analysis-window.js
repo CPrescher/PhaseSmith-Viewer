@@ -1088,7 +1088,9 @@ export function createPowderPanel({
       twoThetaMin,
       twoThetaMax,
       fwhm: Number(controls.fwhm?.value ?? POWDER_DEFAULTS.fwhm),
-      thickness: Number.isFinite(rawThickness) && rawThickness >= 0 ? rawThickness : 0,
+      thickness: Number.isFinite(rawThickness) && rawThickness >= 0
+        ? Math.min(POWDER_LIMITS.thickness[1], rawThickness)
+        : 0,
       profileModel: profileModelSelect?.value === "tch" ? "tch" : "gaussian",
       tch: typeof spec === "object" ? { u: spec.u, v: spec.v, w: spec.w, x: spec.x, y: spec.y } : { ...POWDER_DEFAULTS.tch },
     };
@@ -1352,7 +1354,27 @@ export function createPowderPanel({
       return true;
     }
     clearHighlight();
-    if (detail) detail.textContent = `(${formatMillerIndices(hkl)}) is outside the calculated powder range.`;
+    if (detail) {
+      let inRange = false;
+      try {
+        const struct = getStructure();
+        if (struct) {
+          const { inverse } = analysisCell(struct);
+          const g = [0, 1, 2].map((i) => inverse[0][i] * hkl[0] + inverse[1][i] * hkl[1] + inverse[2][i] * hkl[2]);
+          const q = Math.hypot(...g);
+          const s = 0.5 * result.wavelength * q;
+          if (s > 0 && s < 1) {
+            const tt = (2 * Math.asin(s) * 180) / Math.PI;
+            inRange = tt >= result.twoThetaMin - 1e-6 && tt <= result.twoThetaMax + 1e-6;
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      detail.textContent = inRange
+        ? `(${formatMillerIndices(hkl)}) is extinguished (zero kinematical powder intensity).`
+        : `(${formatMillerIndices(hkl)}) is outside the calculated powder range.`;
+    }
     return false;
   }
 

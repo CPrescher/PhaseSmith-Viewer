@@ -36,7 +36,7 @@ export function readMatrix(text) {
     throw Error("Enter nine matrix elements in row order.");
   return [vals.slice(0, 3), vals.slice(3, 6), vals.slice(6)];
 }
-function cartesianFrame(basis) {
+export function cartesianFrame(basis) {
   const [a, b] = transpose(basis);
   const x = unitAxis(a),
     z = unitAxis(cross3(a, b));

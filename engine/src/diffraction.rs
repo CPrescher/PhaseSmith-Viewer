@@ -164,25 +164,29 @@ struct CrystalKey {
     centering: Vec<[u64; 3]>,
 }
 
+fn canon_bits(x: f64) -> u64 {
+    (if x == 0.0 { 0.0 } else { x }).to_bits()
+}
+
 impl CrystalKey {
     fn from_saed(req: &SaedRequest) -> Self {
         Self {
-            cell: req.cell.map(f64::to_bits),
+            cell: req.cell.map(canon_bits),
             atoms: req
                 .atoms
                 .iter()
                 .map(|a| AtomBits {
-                    frac: a.frac.map(f64::to_bits),
+                    frac: a.frac.map(canon_bits),
                     element: a.element.clone(),
-                    occupancy: a.occupancy.to_bits(),
-                    u_iso: a.u_iso.map(f64::to_bits),
-                    u_star: a.u_star.map(|t| t.map(f64::to_bits)),
+                    occupancy: canon_bits(a.occupancy),
+                    u_iso: a.u_iso.map(canon_bits),
+                    u_star: a.u_star.map(|t| t.map(canon_bits)),
                 })
                 .collect(),
             centering: req
                 .centering_translations
                 .iter()
-                .map(|t| t.map(f64::to_bits))
+                .map(|t| t.map(canon_bits))
                 .collect(),
         }
     }
@@ -260,8 +264,15 @@ fn calculate_saed(req: &SaedRequest) -> Result<Value, Box<dyn std::error::Error>
             let u_iso: Vec<f64> = req
                 .atoms
                 .iter()
-                .map(|a| a.u_iso.unwrap_or_default().max(0.0))
-                .collect();
+                .map(|a| {
+                    let u = a.u_iso.unwrap_or_default();
+                    if !u.is_finite() || u < 0.0 {
+                        Err("Atomic displacement parameter U_iso must be finite and non-negative.")
+                    } else {
+                        Ok(u)
+                    }
+                })
+                .collect::<Result<Vec<_>, _>>()?;
             let u_star: Vec<Option<[f64; 6]>> = req.atoms.iter().map(|a| a.u_star).collect();
             let crystal = PreparedElectronCrystal::from_p1_sites(
                 cell,
@@ -281,12 +292,12 @@ fn calculate_saed(req: &SaedRequest) -> Result<Value, Box<dyn std::error::Error>
 
         let orient_key = OrientationKey {
             crystal_gen: cache.crystal_gen,
-            wavelength: req.wavelength.to_bits(),
-            orientation: req.orientation.map(|row| row.map(f64::to_bits)),
-            incident: req.incident.map(f64::to_bits),
-            foil_normal: req.foil_normal.map(f64::to_bits),
-            g_max: req.g_max.to_bits(),
-            s_max: req.s_max.to_bits(),
+            wavelength: canon_bits(req.wavelength),
+            orientation: req.orientation.map(|row| row.map(canon_bits)),
+            incident: req.incident.map(canon_bits),
+            foil_normal: req.foil_normal.map(canon_bits),
+            g_max: canon_bits(req.g_max),
+            s_max: canon_bits(req.s_max),
             mode,
         };
         let needs_orient = cache
@@ -456,7 +467,8 @@ pub fn calculate(input: &[u8]) -> Result<Value, Box<dyn std::error::Error>> {
                 .zip(&occupancy)
                 .map(|(f, occ)| (f * occ).abs())
                 .sum();
-            let mut f2 = if values.intensity[i] <= scale * scale * 1e-12 {
+            let tol = scale * 1e-12;
+            let mut f2 = if values.intensity[i] <= tol * tol {
                 0.
             } else {
                 values.intensity[i]
