@@ -5989,10 +5989,10 @@ svg .double-diffraction-ring {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .detector-tilt-well {
-  width: 126px;
+  width: 132px;
 }
 .detector-ed-mode {
   display: inline-flex;
@@ -6118,10 +6118,6 @@ svg .double-diffraction-ring {
   font-variant-numeric: tabular-nums;
   font-size: 11.5px;
   color: var(--text);
-}
-.detector-ed-roll {
-  padding-top: 6px;
-  border-top: 1px solid var(--hairline);
 }
 .powder-tch-fields {
   margin-top: 6px;
