@@ -286,4 +286,14 @@ test("SAED P1 centering inference, pendellösung thickness oscillation, extincti
   const neg220 = tilted.find((s) => s.point.hkl.join(",") === "2,-2,0");
   assert.ok(pos220 && neg220);
   assert.ok(Math.abs(pos220.signedExcitationError - neg220.signedExcitationError) > 5e-3);
+
+  // In-plane rotation φ (azimuth) rotates detector coordinates (y, z) around the beam while preserving s_g and I
+  mSym.setTilt(0);
+  const phi0 = mSym.spots(0, 0).find((s) => s.point.hkl.join(",") === "0,0,2");
+  const phi90 = mSym.spots(0, 90).find((s) => s.point.hkl.join(",") === "0,0,2");
+  assert.ok(phi0 && phi90);
+  close(phi90.y, -phi0.z, 1e-6);
+  close(phi90.z, phi0.y, 1e-6);
+  close(phi90.saedIntensity, phi0.saedIntensity, 1e-12);
+  close(phi90.signedExcitationError, phi0.signedExcitationError, 1e-12);
 });

@@ -421,8 +421,18 @@ async def check(browser, width, height):
         assert await page.locator("#detector-image .double-diffraction-ring").count() == 0
         await page.click("#detector-ed-dynamical")
         assert await page.is_visible("#detector-ed-legend")
+        # In-plane crystal rotation φ rotates the pattern in the detector plane around the beam
+        await page.fill("#detector-hkl", "0 0 2")
+        await page.locator("#detector-hkl").press("Enter")
+        detail_phi0 = await page.inner_text("#detector-detail")
+        assert "y = 0.00 mm" in detail_phi0, detail_phi0
+        await page.locator("#detector-ed-phi-slider").fill("90")
+        await page.locator("#detector-ed-phi-slider").dispatch_event("input")
+        assert await page.input_value("#detector-ed-phi") == "90.00"
+        detail_phi90 = await page.inner_text("#detector-detail")
+        assert "z = 0.00 mm" in detail_phi90 and "y = 0.00 mm" not in detail_phi90, detail_phi90
         if width > 500:
-            # Zoom Ewald sphere, export .psv project, reopen on a fresh load, and verify Ewald zoom + SAED persist
+            # Zoom Ewald sphere, export .psv project, reopen on a fresh load, and verify Ewald zoom + SAED + φ persist
             await page.click("#ewald-in")
             await page.click("#ewald-in")
             scale_zoomed = await page.evaluate(
@@ -447,10 +457,13 @@ async def check(browser, width, height):
             )
             assert await page.is_visible("#detector-ed-bar")
             assert await page.is_visible("#detector-ed-legend")
+            assert await page.input_value("#detector-ed-phi") == "90.00"
             scale_restored = await page.evaluate(
                 "document.querySelector('#detector-ewald circle.lattice-node')?.r.baseVal.value"
             )
             assert abs(scale_restored - scale_zoomed) < 0.05
+            await page.click("#detector-ed-zero")
+            assert await page.input_value("#detector-ed-phi") == "0.00"
     assert not errors, errors
     await page.close()
 

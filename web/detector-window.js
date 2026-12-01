@@ -421,19 +421,26 @@ export function createDetectorWindow({
     const isElectron = currentProbe() === "electron";
     spots = model.spots(rock, azimuth);
     const signed = signedAngle(rock);
+    const signedPhi = azimuth >= -180 && azimuth <= 180 ? azimuth : signedAngle(wrappedAngle(azimuth));
     $("omega").value = signed;
     $("set-angle").value = Number(signed.toFixed(6));
-    const secondAngle = isElectron ? edBeta : azimuth;
-    $("azimuth").value = secondAngle;
+    $("azimuth").value = signedPhi;
     $("omega-value").textContent = signed.toFixed(2) + "°";
     $("omega").setAttribute("aria-valuetext", signed.toFixed(2) + " degrees");
-    $("azimuth-value").textContent = secondAngle.toFixed(2) + "°";
-    $("azimuth").setAttribute("aria-valuetext", secondAngle.toFixed(2) + " degrees");
+    $("azimuth-value").textContent = signedPhi.toFixed(2) + "°";
+    $("azimuth").setAttribute("aria-valuetext", signedPhi.toFixed(2) + " degrees");
     if (isElectron) {
       const alphaEl = $("ed-alpha");
       if (alphaEl && document.activeElement !== alphaEl) alphaEl.value = signed.toFixed(2);
       const betaEl = $("ed-beta");
       if (betaEl && document.activeElement !== betaEl) betaEl.value = edBeta.toFixed(2);
+      const phiEl = $("ed-phi");
+      if (phiEl && document.activeElement !== phiEl) phiEl.value = signedPhi.toFixed(2);
+      const phiSlider = $("ed-phi-slider");
+      if (phiSlider) {
+        phiSlider.value = String(signedPhi);
+        phiSlider.setAttribute("aria-valuetext", signedPhi.toFixed(1) + " degrees");
+      }
     }
     $("spots").replaceChildren(
       ...spots.map(({ point: p }) => new Option("(" + formatMillerIndices(p.hkl) + ")", p.hkl.join(" "))),
@@ -515,7 +522,7 @@ export function createDetectorWindow({
     syncViewCaption();
     $("axis-caption").textContent =
       currentProbe() === "electron"
-        ? "Double-tilt +α (Z) & +β (Y)"
+        ? "Tilts +α (Z), +β (Y) & beam φ (X)"
         : "+ω axis · " +
           ((Math.acos(Math.max(-1, Math.min(1, model.axis[0]))) * 180) / Math.PI).toFixed(1) +
           "° to beam";
@@ -1051,13 +1058,6 @@ export function createDetectorWindow({
   };
   $("azimuth").oninput = () =>
     safely(() => {
-      if (currentProbe() === "electron") {
-        edBeta = Number($("azimuth").value);
-        model.setTilt(edBeta);
-        message = "";
-        render();
-        return;
-      }
       azimuth = Number($("azimuth").value);
       if (model.detector.project) updateCrossings();
       message = "";
@@ -1320,9 +1320,11 @@ export function createDetectorWindow({
     safely(() => {
       rock = 0;
       edBeta = 0;
+      azimuth = 0;
       model.setTilt(0);
+      if (model.detector.project) updateCrossings();
       message = "";
-      render();
+      render(chosen?.point);
     });
   });
   const commitEdNumeric = () => {
@@ -1330,17 +1332,44 @@ export function createDetectorWindow({
     safely(() => {
       const a = Number($("ed-alpha")?.value);
       const b = Number($("ed-beta")?.value);
+      const p = Number($("ed-phi")?.value);
       if (Number.isFinite(a)) rock = Math.max(-180, Math.min(180, a));
       if (Number.isFinite(b)) {
         edBeta = Math.max(-180, Math.min(180, b));
         model.setTilt(edBeta);
       }
+      if (Number.isFinite(p)) {
+        azimuth = Math.max(-180, Math.min(180, p));
+        if (model.detector.project) updateCrossings();
+      }
       message = "";
-      render();
+      render(chosen?.point);
     });
   };
   $("ed-alpha")?.addEventListener("change", commitEdNumeric);
   $("ed-beta")?.addEventListener("change", commitEdNumeric);
+  $("ed-phi")?.addEventListener("change", commitEdNumeric);
+  const edPhiSlider = $("ed-phi-slider");
+  if (edPhiSlider) {
+    edPhiSlider.addEventListener("input", () => {
+      if (!model || currentProbe() !== "electron") return;
+      safely(() => {
+        azimuth = Math.max(-180, Math.min(180, Number(edPhiSlider.value)));
+        if (model.detector.project) updateCrossings();
+        message = "";
+        render(chosen?.point);
+      });
+    });
+    edPhiSlider.addEventListener("dblclick", () => {
+      if (!model || currentProbe() !== "electron") return;
+      safely(() => {
+        azimuth = 0;
+        if (model.detector.project) updateCrossings();
+        message = "";
+        render(chosen?.point);
+      });
+    });
+  }
 
   // 2D spring-return TEM joystick pad
   const edPad = $("ed-pad");
@@ -1456,6 +1485,7 @@ export function createDetectorWindow({
         y: e.clientY,
         rock: signedAngle(rock),
         beta: edBeta,
+        phi: azimuth,
         moved: false,
       };
     });
@@ -1470,11 +1500,14 @@ export function createDetectorWindow({
         detectorSvg.style.cursor = "grabbing";
       }
       const degPerPx = 0.04;
-      rock = wrapSigned(imgDrag.rock - dx * degPerPx);
-      edBeta = wrapSigned(imgDrag.beta + dy * degPerPx);
+      const phiRad = (imgDrag.phi * Math.PI) / 180;
+      const c = Math.cos(phiRad),
+        s = Math.sin(phiRad);
+      rock = wrapSigned(imgDrag.rock + (-c * dx - s * dy) * degPerPx);
+      edBeta = wrapSigned(imgDrag.beta + (-s * dx + c * dy) * degPerPx);
       model.setTilt(edBeta);
       message = "";
-      render();
+      render(chosen?.point);
     });
     const endImgDrag = (e) => {
       if (!imgDrag || e.pointerId !== imgDrag.id) return;
@@ -1544,11 +1577,12 @@ export function createDetectorWindow({
     if (currentProbe() === "electron") {
       const zone = currentZoneAxisText();
       const hasDbl = spots.some((s) => s.doubleDiffraction);
+      const signedPhi = azimuth >= -180 && azimuth <= 180 ? azimuth : signedAngle(wrappedAngle(azimuth));
       return (
         `Electron · ${formatRadiationEnergy("electron", model.wavelength)} (λ = ${model.wavelength} Å) · Camera length ${model.distance} mm` +
         (zone ? ` · Zone ${zone}` : "") +
         ` · ${edDynamical ? "Dynamical" : "Kinematical"} (t = ${Math.round(model.thicknessNm)} nm, s_max = ${model.excitationTol.toFixed(3)} Å⁻¹)` +
-        ` · Tilt α = ${signedAngle(rock).toFixed(2)}°, β = ${edBeta.toFixed(2)}°` +
+        ` · Tilt α = ${signedAngle(rock).toFixed(2)}°, β = ${edBeta.toFixed(2)}°, φ = ${signedPhi.toFixed(2)}°` +
         (hasDbl ? " · Dashed ring = double diffraction" : "")
       );
     }
@@ -1716,6 +1750,7 @@ export function createDetectorWindow({
         : null;
       snapRemainder = crossing?.remainder ?? null;
       ({ rock, azimuth } = model.followTurn(start, crossing?.orientation ?? end, rock, azimuth));
+      if (currentProbe() === "electron") edBeta = model.tilt;
       if (mounting !== model.mounting) {
         mounting = model.mounting;
         customMount = true;
