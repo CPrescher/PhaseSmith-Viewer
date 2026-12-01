@@ -1159,7 +1159,8 @@
                         <div class="detector-ed-tilt-head">
                           <label class="ps-well detector-tilt-well" title="Tilt α around Z axis (°)"><span class="ps-prefix">Tilt α</span><input id="detector-ed-alpha" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" /><span class="ps-unit">°</span></label>
                           <label class="ps-well detector-tilt-well" title="Tilt β around Y axis (°)"><span class="ps-prefix">Tilt β</span><input id="detector-ed-beta" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" /><span class="ps-unit">°</span></label>
-                          <button type="button" id="detector-ed-zero" class="secondary" title="Reset Tilt α, Tilt β, and in-plane rotation φ to 0°">Zero</button>
+                          <label class="ps-well detector-tilt-well" title="In-plane rotation φ about the electron beam (°)"><span class="ps-prefix">Beam φ</span><input id="detector-ed-phi" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" /><span class="ps-unit">°</span></label>
+                          <button type="button" id="detector-ed-zero" class="secondary" title="Reset Tilt α, Tilt β, and Beam φ to 0°">Zero</button>
                           <div class="detector-ed-mode" role="group" aria-label="TEM tilt control style">
                             <button type="button" id="detector-ed-mode-pad" aria-pressed="true">Pad</button>
                             <button type="button" id="detector-ed-mode-sliders" aria-pressed="false">Sliders</button>
@@ -1174,21 +1175,17 @@
                             <div class="pad-crosshair" aria-hidden="true"></div>
                             <div id="detector-ed-puck" class="pad-puck" aria-hidden="true"></div>
                           </div>
-                          <p class="hint detector-ed-pad-hint">Drag off-center to tilt α / β smoothly; release to hold. Use φ below to rotate in-plane.</p>
+                          <p class="hint detector-ed-pad-hint">Drag off-center to tilt smoothly (further = faster); release to hold angle. Type exact values in α / β / φ.</p>
                         </div>
                         <div id="detector-ed-sliders-wrap" class="detector-ed-sliders" hidden>
                           <label class="ed-spring-slider"><span>Tilt α</span><input id="detector-ed-spring-alpha" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Spring-return Tilt α velocity" /><output id="detector-ed-rate-alpha">0°/s</output></label>
                           <label class="ed-spring-slider"><span>Tilt β</span><input id="detector-ed-spring-beta" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Spring-return Tilt β velocity" /><output id="detector-ed-rate-beta">0°/s</output></label>
                         </div>
                         <div class="detector-ed-roll">
-                          <label class="ed-roll-slider" for="detector-ed-phi-slider" title="Rotate crystal and diffraction pattern in-plane about the electron beam (+x), perpendicular to Tilt α and Tilt β (double-click slider to reset φ)">
-                            <span id="detector-ed-phi-label">In-plane (φ)</span>
-                            <input id="detector-ed-phi-slider" type="range" min="-180" max="180" step="0.1" value="0" aria-labelledby="detector-ed-phi-label" />
-                          </label>
-                          <label class="ps-well detector-phi-well" title="Exact in-plane rotation φ about the electron beam (°)">
-                            <span class="ps-prefix">φ</span>
-                            <input id="detector-ed-phi" type="number" inputmode="decimal" min="-180" max="180" step="any" value="0" aria-label="In-plane rotation φ in degrees" />
-                            <span class="ps-unit">°</span>
+                          <label class="ed-spring-slider" title="Spring-return in-plane crystal rotation φ about the electron beam (+x), perpendicular to Tilt α and Tilt β (further = faster; release to hold)">
+                            <span>In-plane (φ)</span>
+                            <input id="detector-ed-spring-phi" type="range" min="-1" max="1" step="0.01" value="0" aria-label="Spring-return in-plane rotation φ velocity" />
+                            <output id="detector-ed-rate-phi">0°/s</output>
                           </label>
                         </div>
                       </div>

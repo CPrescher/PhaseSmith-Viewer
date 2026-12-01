@@ -5989,10 +5989,10 @@ svg .double-diffraction-ring {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 .detector-tilt-well {
-  width: 132px;
+  width: 126px;
 }
 .detector-ed-mode {
   display: inline-flex;
@@ -6120,27 +6120,8 @@ svg .double-diffraction-ring {
   color: var(--text);
 }
 .detector-ed-roll {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--hairline);
-}
-.ed-roll-slider {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.ed-roll-slider input[type="range"] {
-  min-width: 0;
-}
-.detector-phi-well {
-  width: 108px;
 }
 .powder-tch-fields {
   margin-top: 6px;

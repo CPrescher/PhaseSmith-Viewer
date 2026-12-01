@@ -75,6 +75,7 @@ export function createDetectorWindow({
   let restoringState = false;
   let edVelAlpha = 0,
     edVelBeta = 0,
+    edVelPhi = 0,
     edRaf = 0,
     edLastTs = 0;
   const ED_MAX_RATE = 18; // deg/s at full deflection
@@ -87,19 +88,29 @@ export function createDetectorWindow({
   function stopEdTiltLoop() {
     edVelAlpha = 0;
     edVelBeta = 0;
+    edVelPhi = 0;
     if (edRaf) {
       cancelAnimationFrame(edRaf);
       edRaf = 0;
     }
     edLastTs = 0;
-    if ($("ed-rate-alpha")) $("ed-rate-alpha").textContent = "0°/s";
-    if ($("ed-rate-beta")) $("ed-rate-beta").textContent = "0°/s";
+    for (const id of ["ed-spring-alpha", "ed-spring-beta", "ed-spring-phi"]) {
+      if ($(id)) $(id).value = "0";
+    }
+    for (const id of ["ed-rate-alpha", "ed-rate-beta", "ed-rate-phi"]) {
+      if ($(id)) $(id).textContent = "0°/s";
+    }
   }
   function startEdTiltLoop() {
-    if (edRaf || (edVelAlpha === 0 && edVelBeta === 0)) return;
+    if (edRaf || (edVelAlpha === 0 && edVelBeta === 0 && edVelPhi === 0)) return;
     edLastTs = performance.now();
     const tick = (now) => {
-      if (!isActive() || !model || currentProbe() !== "electron" || (edVelAlpha === 0 && edVelBeta === 0)) {
+      if (
+        !isActive() ||
+        !model ||
+        currentProbe() !== "electron" ||
+        (edVelAlpha === 0 && edVelBeta === 0 && edVelPhi === 0)
+      ) {
         stopEdTiltLoop();
         return;
       }
@@ -110,11 +121,17 @@ export function createDetectorWindow({
           const w = ((deg + 180) % 360 + 360) % 360 - 180;
           return Number(w.toFixed(3));
         };
-        rock = wrapSigned(signedAngle(rock) + edVelAlpha * dt);
-        edBeta = wrapSigned(edBeta + edVelBeta * dt);
-        model.setTilt(edBeta);
+        if (edVelAlpha) rock = wrapSigned(signedAngle(rock) + edVelAlpha * dt);
+        if (edVelBeta) {
+          edBeta = wrapSigned(edBeta + edVelBeta * dt);
+          model.setTilt(edBeta);
+        }
+        if (edVelPhi) {
+          azimuth = wrapSigned(azimuth + edVelPhi * dt);
+          if (model.detector.project) updateCrossings();
+        }
         message = "";
-        render();
+        render(chosen?.point);
       }
       edRaf = requestAnimationFrame(tick);
     };
@@ -436,11 +453,6 @@ export function createDetectorWindow({
       if (betaEl && document.activeElement !== betaEl) betaEl.value = edBeta.toFixed(2);
       const phiEl = $("ed-phi");
       if (phiEl && document.activeElement !== phiEl) phiEl.value = signedPhi.toFixed(2);
-      const phiSlider = $("ed-phi-slider");
-      if (phiSlider) {
-        phiSlider.value = String(signedPhi);
-        phiSlider.setAttribute("aria-valuetext", signedPhi.toFixed(1) + " degrees");
-      }
     }
     $("spots").replaceChildren(
       ...spots.map(({ point: p }) => new Option("(" + formatMillerIndices(p.hkl) + ")", p.hkl.join(" "))),
@@ -1346,28 +1358,16 @@ export function createDetectorWindow({
       render(chosen?.point);
     });
   };
-  $("ed-alpha")?.addEventListener("change", commitEdNumeric);
-  $("ed-beta")?.addEventListener("change", commitEdNumeric);
-  $("ed-phi")?.addEventListener("change", commitEdNumeric);
-  const edPhiSlider = $("ed-phi-slider");
-  if (edPhiSlider) {
-    edPhiSlider.addEventListener("input", () => {
-      if (!model || currentProbe() !== "electron") return;
-      safely(() => {
-        azimuth = Math.max(-180, Math.min(180, Number(edPhiSlider.value)));
-        if (model.detector.project) updateCrossings();
-        message = "";
-        render(chosen?.point);
-      });
-    });
-    edPhiSlider.addEventListener("dblclick", () => {
-      if (!model || currentProbe() !== "electron") return;
-      safely(() => {
-        azimuth = 0;
-        if (model.detector.project) updateCrossings();
-        message = "";
-        render(chosen?.point);
-      });
+  for (const id of ["ed-alpha", "ed-beta", "ed-phi"]) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener("change", commitEdNumeric);
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        commitEdNumeric();
+        el.blur();
+      }
     });
   }
 
@@ -1391,13 +1391,15 @@ export function createDetectorWindow({
       setPuck(dx, dy);
       edVelAlpha = edRateFromDeflection(dx / maxR);
       edVelBeta = edRateFromDeflection(-dy / maxR);
-      if (edVelAlpha || edVelBeta) startEdTiltLoop();
+      if (edVelAlpha || edVelBeta || edVelPhi) startEdTiltLoop();
       else stopEdTiltLoop();
     };
     const releasePad = () => {
       edPad.classList.remove("dragging");
       setPuck(0, 0);
-      stopEdTiltLoop();
+      edVelAlpha = 0;
+      edVelBeta = 0;
+      if (edVelPhi === 0) stopEdTiltLoop();
     };
     edPad.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || !e.isPrimary) return;
@@ -1439,24 +1441,27 @@ export function createDetectorWindow({
     });
   }
 
-  // Two 1D spring-return sliders
+  // 1D spring-return velocity sliders (Tilt α, Tilt β, and In-plane φ)
   const wireSpringSlider = (sliderId, outId, axisKey) => {
     const el = $(sliderId);
     const out = $(outId);
     if (!el) return;
+    const setAxisVel = (rate) => {
+      if (axisKey === "alpha") edVelAlpha = rate;
+      else if (axisKey === "beta") edVelBeta = rate;
+      else edVelPhi = rate;
+    };
     const release = () => {
       el.value = "0";
-      if (axisKey === "alpha") edVelAlpha = 0;
-      else edVelBeta = 0;
+      setAxisVel(0);
       if (out) out.textContent = "0°/s";
-      if (edVelAlpha === 0 && edVelBeta === 0) stopEdTiltLoop();
+      if (edVelAlpha === 0 && edVelBeta === 0 && edVelPhi === 0) stopEdTiltLoop();
     };
     el.addEventListener("input", () => {
       const rate = edRateFromDeflection(Number(el.value));
-      if (axisKey === "alpha") edVelAlpha = rate;
-      else edVelBeta = rate;
+      setAxisVel(rate);
       if (out) out.textContent = `${rate >= 0 && rate > 0.05 ? "+" : ""}${rate.toFixed(1)}°/s`;
-      if (edVelAlpha || edVelBeta) startEdTiltLoop();
+      if (edVelAlpha || edVelBeta || edVelPhi) startEdTiltLoop();
       else stopEdTiltLoop();
     });
     el.addEventListener("pointerup", release);
@@ -1467,6 +1472,7 @@ export function createDetectorWindow({
   };
   wireSpringSlider("ed-spring-alpha", "ed-rate-alpha", "alpha");
   wireSpringSlider("ed-spring-beta", "ed-rate-beta", "beta");
+  wireSpringSlider("ed-spring-phi", "ed-rate-phi", "phi");
 
   // Direct drag-to-tilt on the 2D Detector canvas in Electron mode
   const detectorSvg = $("image");
